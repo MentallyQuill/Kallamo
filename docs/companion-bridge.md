@@ -4,7 +4,7 @@ The Companion bridge runs inside Kallamo's Electron main process. It is disabled
 
 ## Build from source
 
-This integration targets official Kallamo v2.0.3 (5bf4f66). The `companion/` directory is an exact source snapshot of [Kallamo Companion 0.1.0](https://github.com/MentallyQuill/Kallamo-Companion/tree/ba0695ec167ab744593ad9253689a5de5d6c47e9). No second checkout is required. Use Node 24 and npm 11.
+This integration targets official Kallamo v2.0.3 (5bf4f66). The `companion/` directory is an exact source snapshot of Kallamo Companion 0.1.0. No second checkout is required. Use Node 24 and npm 11.
 
 ```sh
 npm ci
