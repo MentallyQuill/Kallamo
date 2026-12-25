@@ -10,6 +10,22 @@ on:
 permissions:
   contents: read
 jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The campaign sim has its own 35 s deadline. Run it without competing
+      # native database workers on the hosted Windows packaging machine.
+      - name: Run the 500-turn campaign and narrative state tests
+        run: npm test -- tests/narrative/narrative-state.test.ts --testTimeout=60000 --hookTimeout=60000
+      - name: Run remaining desktop regressions
+        run: npm test -- --exclude tests/narrative/narrative-state.test.ts --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -29,11 +45,10 @@ jobs:
         run: |
           npm ci
           npm --prefix companion ci
-      - name: Exercise desktop, web and browser behavior
+      - name: Exercise Windows bridge, web and browser behavior
         shell: bash
         run: |
-          npm test -- tests/narrative/narrative-state.test.ts --testTimeout=60000 --hookTimeout=60000
-          npm test -- --exclude tests/narrative/narrative-state.test.ts --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
+          npm test -- tests/companion tests/renderer/companion-session.test.ts --testTimeout=60000 --hookTimeout=60000
           npm --prefix companion test
           npm --prefix companion exec -- playwright install chromium
           npm --prefix companion run test:e2e
@@ -54,7 +69,7 @@ jobs:
             release/SHA256SUMS.txt
   draft:
     if: startsWith(github.ref, 'refs/tags/companion-v') && github.repository == 'MentallyQuill/Kallamo'
-    needs: windows
+    needs: [regression, windows]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -69,4 +84,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REF_NAME" = "companion-v$(node -p "require('./package.json').version")"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release already exists. Leaving its assets unchanged."
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --title "Kallamo Companion ${GITHUB_REF_NAME#companion-v}" --notes-file docs/companion-beta.md artifacts/*
