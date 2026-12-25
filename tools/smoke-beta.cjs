@@ -19,15 +19,30 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-smoke-'));
   const port = await freePort();
   const base = 'http://127.0.0.1:' + port;
+  console.log('Launching the packaged desktop with an empty test database');
   const desktop = await _electron.launch({
     executablePath: path.resolve(__dirname, '../release/win-unpacked', PROFILE_NAME + '.exe'),
+    // Hosted Windows machines have no interactive graphics session.
+    args: process.env.GITHUB_ACTIONS ? ['--disable-gpu', '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] : [],
     env: { ...process.env, APPDATA: tmp, LOCALAPPDATA: tmp },
     timeout: 30000,
   });
+  console.log('Electron connected');
+  const child = desktop.process();
+  child.stderr.on('data', bytes => {
+    if (/error|uncaught|failed|cannot find/i.test(String(bytes))) console.error(String(bytes).slice(0, 1000));
+  });
+  const watchdog = setTimeout(() => {
+    console.error('The packaged app exceeded its two-minute test deadline.');
+    child.kill();
+    process.exitCode = 1;
+  }, 120_000);
   let browser;
   try {
     const profile = await desktop.evaluate(({ app }) => app.getPath('userData'));
     assert.equal(path.basename(profile), PROFILE_NAME);
+    console.log('Verified the isolated Electron profile');
     // DevTools are disabled in the packaged renderer, so use Electron's window
     // list and invoke the same preload API as the desktop Settings panel.
     const deadline = Date.now() + 45000;
@@ -97,7 +112,9 @@ async function main() {
     console.log('Packaged desktop and phone browser verified with a disposable profile, pairing, workspace access, offline shell isolation, revocation and shutdown.');
   } finally {
     await browser?.close();
-    await desktop.close();
+    const stop = setTimeout(() => child.kill(), 12_000);
+    try { await desktop.close(); }
+    finally { clearTimeout(stop); clearTimeout(watchdog); }
     if (path.dirname(tmp) === os.tmpdir() && path.basename(tmp).startsWith('companion-smoke-')) {
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
     }

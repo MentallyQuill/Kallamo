@@ -55,6 +55,7 @@ jobs:
       - name: Build and inspect the installer
         run: npm run dist:beta
       - name: Pair a mobile browser with the packaged desktop
+        timeout-minutes: 4
         run: node tools/smoke-beta.cjs
       - name: Export the integration patch and SHA-256 checksums
         run: ./tools/export-beta.ps1
