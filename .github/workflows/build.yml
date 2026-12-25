@@ -1,76 +1,71 @@
-name: Build and Release Kallamo
-
+name: Companion Windows beta
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [companion-bridge]
+    tags: ['companion-v*']
+  pull_request:
+    branches: [companion-bridge]
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  build:
-    name: Build for ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: 20
-          cache: 'npm'
-
-      - name: Install Dependencies
-        run: npm install
-
-      - name: Build Vite Frontend
-        run: npm run build
-
-      - name: Build Electron App
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --publish never
-
-      - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
         with:
-          name: dist-${{ matrix.os }}
-          path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
-            release/*.blockmap
-            release/latest*.yml
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            companion/package-lock.json
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          npm ci
+          npm --prefix companion ci
+      - name: Exercise desktop, web and browser behavior
+        shell: bash
+        run: |
+          npm test -- --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
+          npm --prefix companion test
+          npm --prefix companion exec -- playwright install chromium
+          npm --prefix companion run test:e2e
+      - name: Build and inspect the installer
+        run: npm run dist:beta
+      - name: Pair a mobile browser with the packaged desktop
+        run: node tools/smoke-beta.cjs
+      - name: Export the integration patch and SHA-256 checksums
+        run: ./tools/export-beta.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-companion
           if-no-files-found: error
-          retention-days: 1
-
-  release:
-    name: Publish Draft Release
-    needs: build
+          path: |
+            release/Kallamo-Companion-Setup-*.exe
+            release/Kallamo-Companion-Source-*.zip
+            release/*.patch
+            release/SHA256SUMS.txt
+  draft:
+    if: startsWith(github.ref, 'refs/tags/companion-v') && github.repository == 'MentallyQuill/Kallamo'
+    needs: windows
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
+          name: windows-companion
           path: artifacts
-
-      - name: Publish Draft Release
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          tag_name: ${{ github.ref_name }}
-          files: artifacts/**/*
+      - name: Prepare a prerelease for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "companion-v$(node -p "require('./package.json').version")"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --title "Kallamo Companion ${GITHUB_REF_NAME#companion-v}" --notes-file docs/companion-beta.md artifacts/*

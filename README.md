@@ -1,3 +1,9 @@
+# Kallamo Companion Beta
+
+Independent Windows x64 preview based on official Kallamo 2.0.3. Use the [installation and pairing guide](docs/companion-beta.md) or [build the bridge from source](docs/companion-bridge.md). The [maintenance guide](docs/companion-maintenance.md) covers the desktop base, browser source pin and release process. The regular Kallamo installer linked below does not provide Companion. This beta uses a separate profile and manual updates.
+
+## Upstream project
+
 <a href="https://kallamo.com"><img src="docs/assets/readme-banner.png" width="100%" alt="Kallamo, a local-first studio for roleplay and long-form writing. v2.0.0 for Windows, macOS and Linux, free and open source." /></a>
 
 <p align="center">
