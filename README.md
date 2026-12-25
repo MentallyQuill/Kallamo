@@ -1,6 +1,49 @@
 # Kallamo Companion Beta
 
-Independent Windows x64 preview based on official Kallamo 2.0.3. Use the [installation and pairing guide](docs/companion-beta.md) or [build the bridge from source](docs/companion-bridge.md). The [maintenance guide](docs/companion-maintenance.md) covers the desktop base, browser source pin and release process. The regular Kallamo installer linked below does not provide Companion. This beta uses a separate profile and manual updates.
+This community branch contains only the Companion bridge integration and the components required for the Companion browser client and Windows preview. It is based on official Kallamo 2.0.3 and does not include Apply Everything or other narrative feature work. The official [Kallamo/Kallamo](https://github.com/Kallamo/Kallamo) repository is unchanged.
+
+## Install the Companion bridge
+
+The bridge is disabled by default. For a security-conscious installation, patch a clean official Kallamo checkout instead of replacing it with another Kallamo source tree.
+
+### Patch official Kallamo v2.0.3
+
+The [Companion source-patch release](https://github.com/MentallyQuill/Kallamo-Companion/releases/tag/companion-v2.0.3-beta.1) contains the patch and its SHA-256 checksum. It targets official commit `5bf4f66fa11f0a80458a407d224604f9e70e4d8c` and Companion browser source 0.1.0.
+
+```sh
+gh repo clone Kallamo/Kallamo kallamo-source
+cd kallamo-source
+git switch --detach v2.0.3
+gh release download companion-v2.0.3-beta.1 --repo MentallyQuill/Kallamo-Companion --pattern 'Kallamo-Companion-Bridge-2.0.3-beta.1.patch'
+gh release verify-asset companion-v2.0.3-beta.1 Kallamo-Companion-Bridge-2.0.3-beta.1.patch --repo MentallyQuill/Kallamo-Companion
+git apply --check Kallamo-Companion-Bridge-2.0.3-beta.1.patch
+git apply --index Kallamo-Companion-Bridge-2.0.3-beta.1.patch
+git diff --cached
+```
+
+Review the staged diff before building. Then run the combined bridge and browser checks:
+
+```sh
+npm ci
+npm --prefix companion ci
+npm test -- tests/companion tests/renderer/companion-session.test.ts
+npm --prefix companion test
+npm run build
+npm start
+```
+
+The patched source uses Kallamo's normal data profile. Back up your library or use a disposable profile for the first test. To build this Companion-only checkout directly, run the same npm commands from its root.
+
+### Pair a phone
+
+1. Open **Settings → About → Kallamo Companion** in the running desktop app.
+2. Choose your PC's private Wi-Fi or Tailscale IPv4 address, keep port `47343`, and save the bind address.
+3. Enable **Enable Companion bridge**. On your phone, open `http://<PC-address>:47343/` on the same trusted network or tailnet.
+4. Choose **Pair new device** on the PC and enter the one-time code in the browser within five minutes.
+
+Use the [installation and pairing guide](docs/companion-beta.md) for troubleshooting and the [bridge guide](docs/companion-bridge.md) for the API and security details. Plain HTTP does not encrypt bridge traffic; do not forward port `47343` to the public internet. Disabling the bridge closes the listener without cancelling active generation or changing workspace data.
+
+The Windows preview uses a separate profile and manual updates. The [maintenance guide](docs/companion-maintenance.md) covers packaging and release checks.
 
 ## Upstream project
 
