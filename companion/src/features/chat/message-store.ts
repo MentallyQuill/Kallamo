@@ -25,6 +25,8 @@ export class ChatMessageStore {
   targetId: string | null = null;
   pendingSend: { key: string; payload: string; draft: string; clearDraftOnComplete: boolean; runId: string | null } | null = null;
   pendingRunId: string | null = null;
+  messageRevision = 0;
+  threadCache = new Map<string, any>();
 
   constructor({ client, drafts = createDraftStore(), workspaceId, thread = 'roleplay' }: {
     client: any;
@@ -83,10 +85,113 @@ export class ChatMessageStore {
     const page = await this.client.listMessages(this.workspaceId, { thread: this.thread });
     if (version < this.appliedHistoryVersion) return page;
     this.appliedHistoryVersion = version;
+    const revision = Number(page?.messageRevision);
+    if (Number.isFinite(revision)) this.messageRevision = Math.max(this.messageRevision, revision);
     this.messages = page?.items || [];
     this.nextCursor = page?.nextCursor || null;
     this.hasMore = Boolean(page?.hasMore);
     return page;
+  }
+
+  async reloadThread(thread: string) {
+    const page = await this.client.listMessages(this.workspaceId, { thread });
+    const revision = Number(page?.messageRevision);
+    if (Number.isFinite(revision)) this.messageRevision = Math.max(this.messageRevision, revision);
+    this.threadCache.set(thread, page);
+    if (thread === this.thread) {
+      this.messages = page?.items || [];
+      this.nextCursor = page?.nextCursor || null;
+      this.hasMore = Boolean(page?.hasMore);
+    }
+    return page;
+  }
+
+  async reloadThreads(threads: string[] = []) {
+    const unique = [...new Set(threads.filter(Boolean))];
+    if (!unique.length) unique.push(this.thread);
+    await Promise.all(unique.map(thread => this.reloadThread(thread)));
+    if (!unique.includes(this.thread)) await this.load();
+  }
+
+  commandBody(body: Record<string, unknown> = {}) {
+    const payload = { ...body };
+    if (payload.expectedRevision === undefined && this.messageRevision > 0) payload.expectedRevision = this.messageRevision;
+    if (!payload.idempotencyKey) payload.idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    return payload;
+  }
+
+  observeRevision(result: any) {
+    const revision = Number(result?.revision ?? result?.data?.revision);
+    if (Number.isFinite(revision)) this.messageRevision = Math.max(this.messageRevision, revision);
+  }
+
+  async mutate(request: () => Promise<any>, threads: string[] = []) {
+    try {
+      const result = await request();
+      this.observeRevision(result);
+      await this.reloadThreads(threads);
+      return result;
+    } catch (error: any) {
+      if (error?.code === 'message_conflict') await this.reloadThreads(threads).catch(() => {});
+      return { error };
+    }
+  }
+
+  async handleMessageChange(event: any) {
+    this.observeRevision(event?.data || event);
+    const data = event?.data || {};
+    const threads = [data.thread, data.fromThread, data.toThread, data.previousThread].filter(Boolean);
+    await this.reloadThreads(threads);
+  }
+
+  deleteMessage(messageId: string, body: Record<string, unknown> = {}) {
+    return this.mutate(() => this.client.deleteMessage(this.workspaceId, messageId, this.commandBody(body)), [this.thread]);
+  }
+
+  revertMessage(messageId: string, body: Record<string, unknown> = {}) {
+    return this.mutate(() => this.client.revertMessage(this.workspaceId, messageId, this.commandBody(body)), [this.thread]);
+  }
+
+  revertToMessage(messageId: string, body: Record<string, unknown> = {}) {
+    return this.revertMessage(messageId, body);
+  }
+
+  moveMessages(body: Record<string, unknown>) {
+    const threads = [body.fromThread as string || this.thread, body.toThread as string].filter(Boolean);
+    return this.mutate(() => this.client.moveMessages(this.workspaceId, this.commandBody(body)), threads);
+  }
+
+  async planMove(body: Record<string, unknown>) {
+    try { return await this.client.planMove(this.workspaceId, body); }
+    catch (error) { return { error }; }
+  }
+
+  updateMessage(messageId: string, body: Record<string, unknown>) {
+    return this.mutate(() => this.client.updateMessage(this.workspaceId, messageId, this.commandBody(body)), [this.thread]);
+  }
+
+  editMessage(messageId: string, content: string, body: Record<string, unknown> = {}) {
+    return this.updateMessage(messageId, { ...body, content });
+  }
+
+  setExcluded(messageIds: string[], excluded: boolean, body: Record<string, unknown> = {}) {
+    const messageId = messageIds[0];
+    return this.updateMessage(messageId, { ...body, messageIds, excluded });
+  }
+
+  switchAlternative(messageId: string, activeIndex: number, body: Record<string, unknown> = {}) {
+    return this.updateMessage(messageId, { ...body, activeIndex });
+  }
+
+  async archiveMessage(message: any, body: Record<string, unknown> = {}) {
+    try {
+      const result = await this.client.archiveMessages(this.workspaceId, {
+        thread: this.thread, messageIds: [message.id], ...body,
+      });
+      this.observeRevision(result);
+      await this.reloadThreads([this.thread]);
+      return result;
+    } catch (error) { return { error }; }
   }
 
   async loadOlder() {

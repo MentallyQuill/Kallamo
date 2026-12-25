@@ -119,7 +119,7 @@ function createCompanionServer(options) {
       chat: adapters?.messages ? 'full' : 'shell', roleplay: adapters?.scene ? 'full' : 'shell',
       writing: 'shell', worldbuild: 'shell', memory: 'shell', files: 'shell', configuration: 'shell',
     },
-    attachments: false, reviewActions: false, preferences: Boolean(db), locations: Boolean(adapters?.scene?.listLocations), media: Boolean(mediaService),
+    attachments: Boolean(db), reviewActions: Boolean(adapters?.messages?.deleteMessage), preferences: Boolean(db), locations: Boolean(adapters?.scene?.listLocations), media: Boolean(mediaService),
   }));
   router.register('GET', '/api/v1/preferences', async () => {
     const stored = db ? readJsonSetting(db, 'interface', {}) : {};
@@ -310,14 +310,17 @@ function createCompanionServer(options) {
       }
       await router.handle(req, res, url, matched);
     } catch (error) {
-      const conflict = ['generation_in_progress', 'scene_conflict', 'session_conflict', 'idempotency_conflict'].includes(error.code);
-      const clientError = ['invalid_regenerate_target', 'invalid_request', 'invalid_scene_patch', 'invalid_workspace', 'invalid_thread'].includes(error.code);
-      const status = error.status || (conflict ? 409 : clientError ? 400 : 500);
+      const conflict = ['generation_in_progress', 'scene_conflict', 'session_conflict', 'idempotency_conflict', 'message_conflict'].includes(error.code);
+      const clientError = ['invalid_regenerate_target', 'invalid_request', 'invalid_scene_patch', 'invalid_workspace', 'invalid_thread', 'invalid_alternative'].includes(error.code);
+      const status = error.status || (error.code === 'not_found' ? 404 : conflict ? 409 : clientError ? 400 : 500);
       const code = error.code || (status === 413 ? 'payload_too_large' : status === 400 ? 'invalid_request' : 'internal_error');
       if (!res.writableEnded) {
         if (res.headersSent) return res.end();
         const message = status >= 500 ? 'Bridge request failed.' : error.message || 'Bridge request failed.';
-        sendError(res, status, code, message, false, status >= 500 ? undefined : error.details);
+        const details = status >= 500 ? undefined : {
+          ...(error.details || {}), ...(error.current ? { current: error.current } : {}),
+        };
+        sendError(res, status, code, message, false, details && Object.keys(details).length ? details : undefined);
       }
     }
   });

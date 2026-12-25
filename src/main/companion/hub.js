@@ -28,6 +28,12 @@ function rendererNotifications(event) {
     });
     notifications.push({ channel: 'roleplay-resource-changes', payload: { workspaceId: event.workspaceId, changes: [] } });
   }
+  if (event.type === 'messages.changed') {
+    notifications.push({
+      channel: 'companion:messages:changed',
+      payload: { ...event.data, workspaceId: event.workspaceId },
+    });
+  }
   if (event.data?.source === 'desktop') return notifications;
   const state = GENERATION_STATES[event.type];
   if (state) {
@@ -51,7 +57,7 @@ function rendererNotifications(event) {
       },
     });
   }
-  if (event.type === 'messages.changed' || event.type === 'generation.started') {
+  if (event.type === 'generation.started') {
     notifications.push({
       channel: 'companion:messages:changed',
       payload: { workspaceId: event.workspaceId, thread: event.data?.thread, messageId: event.data?.messageId },

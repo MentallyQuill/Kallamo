@@ -65,6 +65,24 @@ describe('Companion API client', () => {
     expect(events[0]).toMatchObject({ id: 'e1', type: 'generation.token', workspaceId: 'w1' });
   });
 
+  test('exposes revisioned per-message mutation routes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ success: true, revision: 5 }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = createCompanionClient({ baseUrl: 'http://localhost:7342', token: 'token' });
+    await client.deleteMessage('ws', 'm1', { idempotencyKey: 'd1' });
+    await client.revertMessage('ws', 'm1', { expectedRevision: 4 });
+    await client.moveMessages('ws', { messageIds: ['m1'], toThread: 'chat' });
+    await client.planMove('ws', { messageIds: ['m1'], toThread: 'chat' });
+    await client.updateMessage('ws', 'm1', { content: 'Edited' });
+    expect(fetchMock.mock.calls.map(call => [call[0], call[1].method])).toEqual([
+      ['http://localhost:7342/api/v1/workspaces/ws/messages/m1/delete', 'POST'],
+      ['http://localhost:7342/api/v1/workspaces/ws/messages/m1/revert', 'POST'],
+      ['http://localhost:7342/api/v1/workspaces/ws/messages/move', 'POST'],
+      ['http://localhost:7342/api/v1/workspaces/ws/messages/move/plan', 'POST'],
+      ['http://localhost:7342/api/v1/workspaces/ws/messages/m1', 'PATCH'],
+    ]);
+  });
+
   test('requests a snapshot resync when the bridge epoch changes', async () => {
     const onResync = vi.fn();
     const encoder = new TextEncoder();

@@ -1,7 +1,14 @@
 const { createHash, randomUUID } = require('crypto');
-const { getMessagePage, saveMessage } = require('../../features/chat/message-pages');
+const { getMessagePage, getMessageDebugNotice, saveMessage } = require('../../features/chat/message-pages');
 const { normalizeThread } = require('../../features/chat/threads');
 const { readJsonSetting, writeJsonSetting } = require('../settings');
+const {
+  createMessageCommands,
+  currentMessageRevision,
+  normalizeAlternatives,
+  nextMessageRevision,
+  publishMessageChange,
+} = require('../../features/chat/message-commands.js');
 
 function iso(value) {
   const number = Number(value);
@@ -30,20 +37,61 @@ function present(message, includeAlternatives = true) {
     if (!file || typeof file !== 'object') return {};
     const metadata = {};
     for (const key of ['id', 'name', 'size', 'mimeType', 'mediaId']) if (file[key] !== undefined) metadata[key] = file[key];
-    if (!metadata.name && (file.path || file.internalPath || file.filePath)) metadata.name = String(file.path || file.internalPath || file.filePath).split(/[\\/]/).pop();
+    if (!metadata.mediaId && (file.media?.id || file.media_id)) metadata.mediaId = file.media?.id || file.media_id;
+    if (!metadata.name && (file.path || file.internalPath || file.filePath || file.filename)) metadata.name = String(file.path || file.internalPath || file.filePath || file.filename).split(/[\\/]/).pop();
     return metadata;
   });
+  const normalizedAlternatives = normalizeAlternatives(rawAlternatives);
+  const alternativeList = normalizedAlternatives.list.map(alternative => present(alternative, false));
+  const alternatives = { activeIndex: normalizedAlternatives.activeIndex, list: alternativeList };
+  if (includeAlternatives) {
+    // Keep numeric, array-like access for older Companion clients while the
+    // wire representation remains the normalized { activeIndex, list } object.
+    alternativeList.forEach((alternative, index) => Object.defineProperty(alternatives, index, { value: alternative, enumerable: false }));
+    Object.defineProperties(alternatives, {
+      length: { value: alternativeList.length, enumerable: false },
+      at: { value: index => alternativeList.at(index), enumerable: false },
+      map: { value: callback => alternativeList.map(callback), enumerable: false },
+    });
+  }
   return {
     id: message.id, thread: message.thread, role: message.role, content: message.content,
     aiName: message.aiName ? String(message.aiName).slice(0, 200) : null,
     aiColor: typeof message.aiColor === 'string' && /^#[0-9a-f]{6}$/i.test(message.aiColor) ? message.aiColor : null,
     createdAt: iso(message.createdAt), attachments,
-    alternatives: includeAlternatives ? (Array.isArray(rawAlternatives) ? rawAlternatives : []).map(alternative => present(alternative, false)) : [],
+    debugNotice: message.debugNotice || '',
+    alternatives: includeAlternatives ? alternatives : [],
     excluded: Boolean(message.excluded),
   };
 }
 
-function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry = null }) {
+function alternativeEntry(message) {
+  return {
+    content: message.content,
+    aiName: message.aiName || '',
+    aiColor: message.aiColor || '',
+    createdAt: message.createdAt,
+  };
+}
+
+function finalizeRegeneration({ target, replacement }) {
+  const previous = normalizeAlternatives(target?.alternatives);
+  const list = [...previous.list];
+  const targetEntry = alternativeEntry(target);
+  const alreadyPresent = list.some(entry => entry?.id && entry.id === target?.id)
+    || list.some(entry => entry?.content === targetEntry.content && entry?.createdAt === targetEntry.createdAt);
+  if (!alreadyPresent) list.push(targetEntry);
+  list.push(alternativeEntry(replacement));
+  return { ...replacement, alternatives: { activeIndex: list.length - 1, list } };
+}
+
+function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry = null, eventBus = null, commands = null, getNarrativeEntitySystem = null, purgeDeadTurns = null }) {
+  let commandService = commands;
+  const getCommands = () => {
+    if (!commandService) commandService = createMessageCommands({ db, eventBus });
+    return commandService;
+  };
+  const command = (name, input = {}) => getCommands()[name]({ ...input, source: 'companion' });
   const idempotencySetting = 'companion.messageIdempotency';
   const savedIdempotency = hasTable(db, 'settings') ? readJsonSetting(db, idempotencySetting, {}) : {};
   const idempotency = new Map(savedIdempotency && typeof savedIdempotency === 'object'
@@ -90,28 +138,66 @@ function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry
     if (index < 0) return null;
     return {
       target: messages[index], after: messages.slice(index + 1),
-      historyEdit, regenerateMessageId,
+      historyEdit, regenerateMessageId, workspaceId, thread: normalizeThread(thread),
     };
   }
 
   function deleteMessageRow(message) {
-    db.prepare('DELETE FROM messages WHERE id = ?').run(message.id);
-    if (message.role === 'ai' && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'roleplay_message_frames'").get()) {
-      db.prepare('DELETE FROM roleplay_message_frames WHERE workspace_id = ? AND origin_id = ?').run(message.chatId, message.id);
+    if (message.role === 'ai') {
+      try { getNarrativeEntitySystem?.()?.invalidateOrigin?.(message.chatId, message.id, 'deleted'); } catch { /* optional narrative state */ }
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'roleplay_message_frames'").get()) {
+        db.prepare('DELETE FROM roleplay_message_frames WHERE workspace_id = ? AND origin_id = ?').run(message.chatId, message.id);
+      }
     }
+    db.prepare('DELETE FROM messages WHERE id = ?').run(message.id);
+    try { purgeDeadTurns?.(db, message.chatId); } catch { /* optional narrative state */ }
     try { require('../../features/chat/archive-store').syncSummarizedIndex(db, message.chatId); } catch { /* optional archive index */ }
   }
 
-  function finalizeHistoryOperation(operation, attachedFiles) {
+  function replacementFor(operation, result) {
+    const id = result?.aiMsgId || result?.aiMessage?.id || result?.message?.id;
+    if (id) {
+      const row = db.prepare('SELECT * FROM messages WHERE id = ? AND chatId = ?').get(id, operation.workspaceId);
+      if (row) return row;
+    }
+    const excluded = new Set([operation.target.id, ...operation.after.map(message => message.id)]);
+    return db.prepare("SELECT * FROM messages WHERE chatId = ? AND thread = ? AND role = 'ai' ORDER BY createdAt DESC, id DESC")
+      .all(operation.workspaceId, operation.thread)
+      .find(message => !excluded.has(message.id)) || null;
+  }
+
+  function publishHistoryChange(operation, replacement) {
+    if (!eventBus || !replacement) return;
+    const revision = nextMessageRevision(db, operation.workspaceId);
+    publishMessageChange(eventBus, {
+      workspaceId: operation.workspaceId,
+      source: 'companion',
+      operation: operation.historyEdit ? 'edit' : 'regenerate',
+      thread: operation.thread,
+      messageId: replacement.id,
+      messageIds: [replacement.id],
+      alternatives: normalizeAlternatives(replacement.alternatives),
+      revision,
+    });
+  }
+
+  function finalizeHistoryOperation(operation, attachedFiles, result = null) {
     if (!operation) return;
+    const replacement = replacementFor(operation, result);
+    const previousAi = operation.regenerateMessageId
+      ? operation.target
+      : [...operation.after].reverse().find(message => message.role === 'ai');
     if (operation.historyEdit) {
       saveMessage(db, {
         ...operation.target, content: operation.historyEdit.content, attachedFiles,
       });
+      if (replacement && previousAi) saveMessage(db, finalizeRegeneration({ target: previousAi, replacement }));
       for (const message of operation.after) deleteMessageRow(message);
     } else if (operation.regenerateMessageId) {
+      if (replacement && previousAi) saveMessage(db, finalizeRegeneration({ target: previousAi, replacement }));
       deleteMessageRow(operation.target);
     }
+    if (replacement) publishHistoryChange(operation, replacement);
   }
 
   function listMessages({ workspaceId, thread = 'chat', before = null, limit = 50 }) {
@@ -124,6 +210,7 @@ function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry
       items,
       nextCursor: page.hasMore && last ? { createdAt: last.createdAt, id: last.id } : page.oldestCursor,
       hasMore: page.hasMore,
+      messageRevision: currentMessageRevision(db, workspaceId),
     };
   }
 
@@ -163,7 +250,7 @@ function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry
       : null;
     if (userTurn) Object.assign(userTurn, { workspaceId, thread });
     const historyOperation = captureHistoryOperation({ workspaceId, thread, historyEdit, regenerateMessageId });
-    const onComplete = historyOperation ? () => finalizeHistoryOperation(historyOperation, attachedFiles) : null;
+    const onComplete = historyOperation ? result => finalizeHistoryOperation(historyOperation, attachedFiles, result) : null;
     if (runRegistry) {
       let accepted;
       try {
@@ -213,7 +300,40 @@ function createMessageAdapter({ db, runWorkflow, webContents = null, runRegistry
     return response;
   }
 
-  return { listMessages, sendMessage };
+  function getDiagnostics({ workspaceId, messageId }) {
+    const row = db.prepare('SELECT debugNotice FROM messages WHERE id = ? AND chatId = ?').get(messageId, workspaceId);
+    if (!row) {
+      const error = new Error('Message not found.');
+      error.code = 'not_found';
+      error.status = 404;
+      throw error;
+    }
+    return { success: true, messageId, debugNotice: getMessageDebugNotice(db, messageId) || row.debugNotice || '' };
+  }
+
+  async function archiveMessages({ workspaceId, thread = 'chat', messageIds = [], excludedMessageIds = [], customTitle = '', profileId = null }) {
+    const workflow = require('../../workflow-runner.js');
+    const result = await workflow.executeSummarizationInternal({
+      chatId: workspaceId, thread: normalizeThread(thread), messageIds, excludedMessageIds,
+      customTitle, profileId,
+    });
+    if (result?.blockId) await workflow.finalizeSummaryBlock({ chatId: workspaceId, blockId: result.blockId });
+    return result;
+  }
+
+  return {
+    listMessages,
+    sendMessage,
+    getDiagnostics,
+    archiveMessages,
+    deleteMessage: input => command('deleteMessage', input),
+    revertToMessage: input => command('revertToMessage', input),
+    moveMessages: input => command('moveMessages', input),
+    planMove: input => command('planMove', input),
+    setExcluded: input => command('setExcluded', input),
+    editMessage: input => command('editMessage', input),
+    switchAlternative: input => command('switchAlternative', input),
+  };
 }
 
-module.exports = { createMessageAdapter };
+module.exports = { createMessageAdapter, finalizeRegeneration, normalizeAlternatives, present };

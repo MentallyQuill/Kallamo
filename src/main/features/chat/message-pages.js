@@ -1,5 +1,5 @@
 const CHAT_MESSAGE_PAGE_SIZE = 50;
-const { normalizeThread, messageThread } = require('./threads');
+const { normalizeThread } = require('./threads');
 
 // A reply's diagnostics can hold megabytes of retrieval and request detail, read only when its
 // panel opens. Pages carry a light copy: heavy parts become small stand-ins that keep each
@@ -85,23 +85,48 @@ function debugNoticeToSave(db, message) {
 // Shared by desktop IPC and the Companion adapter so both sources persist the
 // same user-turn shape without creating a parallel message implementation.
 function saveMessage(db, message) {
-  const insert = db.prepare(`
-    INSERT OR REPLACE INTO messages (id, chatId, role, content, aiName, aiColor, debugNotice, attachedFiles, createdAt, thread)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  const thread = message.thread ? normalizeThread(message.thread) : (messageThread(db, message.id) || 'chat');
-  insert.run(
-    message.id,
-    message.chatId,
-    message.role,
-    message.content,
-    message.aiName || '',
-    message.aiColor || '',
-    debugNoticeToSave(db, message),
-    typeof message.attachedFiles === 'string' ? message.attachedFiles : JSON.stringify(message.attachedFiles || []),
-    message.createdAt || Date.now(),
-    thread
-  );
+  const existing = (message.chatId
+    ? db.prepare('SELECT * FROM messages WHERE id = ? AND chatId = ?').get(message.id, message.chatId)
+    : null) || db.prepare('SELECT * FROM messages WHERE id = ?').get(message.id);
+  const hasOwn = key => Object.prototype.hasOwnProperty.call(message, key);
+  const value = (key, fallback) => hasOwn(key) && message[key] !== undefined ? message[key] : (existing?.[key] ?? fallback);
+  const chatId = message.chatId ?? existing?.chatId ?? message.chatId;
+  const thread = normalizeThread(value('thread', existing?.thread || 'chat'));
+  const attachedFiles = value('attachedFiles', '[]');
+  const alternatives = value('alternatives', '[]');
+  const excluded = value('excluded', 0);
+  const debugNotice = value('debugNotice', '');
+  const values = {
+    id: message.id,
+    chatId,
+    role: value('role', 'user'),
+    content: value('content', ''),
+    aiName: value('aiName', '') || '',
+    aiColor: value('aiColor', '') || '',
+    debugNotice: debugNoticeToSave(db, { ...existing, ...message, debugNotice }),
+    attachedFiles: typeof attachedFiles === 'string' ? attachedFiles : JSON.stringify(attachedFiles || []),
+    alternatives: typeof alternatives === 'string' ? alternatives : JSON.stringify(alternatives || []),
+    excluded: excluded === true || excluded === 1 || excluded === '1' ? 1 : 0,
+    createdAt: value('createdAt', Date.now()),
+    thread,
+    last_modified: Date.now(),
+  };
+  const available = new Set(db.prepare('PRAGMA table_info(messages)').all().map(column => column.name));
+  const columns = Object.keys(values).filter(column => available.has(column));
+  if (existing) {
+    const updated = columns.filter(column => column !== 'id');
+    if (updated.length) {
+      const assignments = updated.map(column => column + ' = ?').join(', ');
+      db.prepare(`UPDATE messages SET ${assignments} WHERE id = ? AND chatId = ? AND thread = ?`)
+        .run(...updated.map(column => values[column]), message.id, chatId, existing.thread || thread);
+    }
+  } else {
+    const insertColumns = ['id', 'chatId', 'thread', ...columns.filter(column => !['id', 'chatId', 'thread'].includes(column))];
+    const remainingColumns = insertColumns.slice(3);
+    const placeholders = columns.map(() => '?').join(',');
+    db.prepare(`INSERT INTO messages (id, chatId, thread${remainingColumns.length ? ', ' + remainingColumns.join(',') : ''}) VALUES (${placeholders})`)
+      .run(...insertColumns.map(column => values[column]));
+  }
   return { success: true };
 }
 
