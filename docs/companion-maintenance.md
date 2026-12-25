@@ -25,7 +25,8 @@ Use Node 24, npm 11, Windows x64 and a disposable Windows account. The smoke che
 ```powershell
 npm ci
 npm --prefix companion ci
-npm test -- --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
+npm test -- tests/narrative/narrative-state.test.ts --testTimeout=60000 --hookTimeout=60000
+npm test -- --exclude tests/narrative/narrative-state.test.ts --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
 npm --prefix companion test
 npm --prefix companion exec -- playwright install chromium
 npm --prefix companion run test:e2e
@@ -34,6 +35,6 @@ node tools/smoke-beta.cjs
 ./tools/export-beta.ps1
 ```
 
-The workflow builds artifacts on the preview branch. A tag matching `companion-v<package version>` creates a draft prerelease in the fork after all checks pass. Review the draft before publishing. Never upload an updater manifest to the official channel. Publish matching source, the integration patch and checksums alongside each installer.
+The 500-turn simulation has its own 35-second deadline, so the workflow runs its file separately to avoid contention with the other database-intensive tests. Both steps are required. The workflow builds artifacts on the preview branch. A tag matching `companion-v<package version>` creates a draft prerelease in the fork after all checks pass. Review the draft before publishing. Never upload an updater manifest to the official channel. Publish matching source, the integration patch and checksums alongside each installer.
 
 To roll back, disable the listener and revoke the test devices. Close the preview and start the official app. Do not copy the preview database over the official one.

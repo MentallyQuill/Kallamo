@@ -32,7 +32,8 @@ jobs:
       - name: Exercise desktop, web and browser behavior
         shell: bash
         run: |
-          npm test -- --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
+          npm test -- tests/narrative/narrative-state.test.ts --testTimeout=60000 --hookTimeout=60000
+          npm test -- --exclude tests/narrative/narrative-state.test.ts --maxWorkers=4 --testTimeout=60000 --hookTimeout=60000
           npm --prefix companion test
           npm --prefix companion exec -- playwright install chromium
           npm --prefix companion run test:e2e
