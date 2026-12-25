@@ -1,6 +1,6 @@
 # Kallamo Privacy Policy
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 Kallamo is a desktop application that runs entirely on your own computer. It is
 designed around a simple principle: **your data stays yours, on your machine.**
@@ -40,7 +40,7 @@ retrieved context are transmitted directly from your machine to that provider's
 API. That data is then subject to the provider's own privacy policy and terms.
 Kallamo has no visibility into, or control over, how third-party providers
 handle your requests. If you use a fully local provider (such as Ollama or
-LM Studio), no data leaves your machine at all.
+LM Studio), model requests stay on your computer. A paired Companion browser can still receive workspace data.
 
 ## Network connections
 
@@ -56,11 +56,12 @@ The only network connections Kallamo initiates on its own are:
 - **Automatic update checks** against the project's public GitHub Releases, to
   notify you when a new version is available. These checks download only public
   release metadata and do not transmit any personal data.
-- **Optional Kallamo Companion bridge:** when explicitly enabled, a local HTTP/SSE listener accepts
-  connections from paired browsers on your LAN or Tailscale network. Workspace data is sent only to
-  those paired browsers; no workspace data, prompts, documents, or API keys are sent to a cloud service.
-  The bridge exposes only the interface preferences needed to match Kallamo's visual design; advanced
-  settings, provider credentials, raw database files, and arbitrary local paths are not exposed.
+
+## Optional Companion bridge
+
+The listener is disabled by default. When enabled, it serves a browser app and API. Paired browsers can read and change workspaces and request generation through your configured model services. The provider rules above apply to those requests. Your provider credentials stay on the desktop. Anyone with a valid signed media link can view the associated image until the link expires.
+
+The browser stores a device token and may cache workspace summaries and the app shell. Use a trusted browser and network. Plain HTTP does not encrypt traffic. Revoke lost devices on the desktop. Clear the site's browser data to remove local copies.
 
 ## Changes to this policy
 
