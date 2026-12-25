@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 // Every statement on `messages` says which conversation it reads or writes, or targets messages by
 // id. The exceptions below are workspace-wide on purpose; a new one needs a reason here.
 const ALLOWED: Array<{ file: string; fragment: string; reason: string }> = [
+  { file: 'src/main/companion/adapters/workspaces.js', fragment: 'SELECT COUNT(*) AS count FROM messages WHERE chatId = ?', reason: 'Companion dashboard totals both conversations, matching the desktop home screen' },
   { file: 'src/main/database/base-schema.js', fragment: 'UPDATE messages SET last_modified', reason: 'sync trigger, per row' },
   { file: 'src/main/database.js', fragment: 'length(debugNotice) > 50000', reason: 'compacts oversized diagnostics in every conversation' },
   { file: 'src/main/ipc-handlers.js', fragment: 'COUNT(*) FROM messages m WHERE m.chatId = c.id', reason: 'home screen total of both conversations' },
