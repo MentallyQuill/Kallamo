@@ -13,6 +13,37 @@ function registerAdapterRoutes(router, adapters) {
   router.register('POST', '/api/v1/workspaces/:workspaceId/messages', async ({ params, body }) => ({
     status: 202, body: await messages.sendMessage({ workspaceId: params.workspaceId, ...body }),
   }));
+  if (messages.deleteMessage) router.register('POST', '/api/v1/workspaces/:workspaceId/messages/:messageId/delete', async ({ params, body }) => ({
+    success: true, ...await messages.deleteMessage({ workspaceId: params.workspaceId, messageId: params.messageId, ...body, source: 'companion' }),
+  }));
+  if (messages.revertToMessage) router.register('POST', '/api/v1/workspaces/:workspaceId/messages/:messageId/revert', async ({ params, body }) => ({
+    success: true, ...await messages.revertToMessage({ workspaceId: params.workspaceId, messageId: params.messageId, ...body, source: 'companion' }),
+  }));
+  if (messages.moveMessages) router.register('POST', '/api/v1/workspaces/:workspaceId/messages/move', async ({ params, body }) => ({
+    success: true, ...await messages.moveMessages({ workspaceId: params.workspaceId, ...body, source: 'companion' }),
+  }));
+  if (messages.planMove) router.register('POST', '/api/v1/workspaces/:workspaceId/messages/move/plan', async ({ params, body }) => ({
+    ...await messages.planMove({ workspaceId: params.workspaceId, ...body }),
+  }));
+  if (messages.setExcluded || messages.editMessage || messages.switchAlternative) router.register('PATCH', '/api/v1/workspaces/:workspaceId/messages/:messageId', async ({ params, body }) => {
+    const retry = { expectedRevision: body.expectedRevision, idempotencyKey: body.idempotencyKey };
+    if (body.activeIndex !== undefined && messages.switchAlternative) {
+      return { success: true, ...await messages.switchAlternative({ workspaceId: params.workspaceId, messageId: params.messageId, activeIndex: body.activeIndex, ...retry, source: 'companion' }) };
+    }
+    if (body.excluded !== undefined && messages.setExcluded) {
+      return { success: true, ...await messages.setExcluded({ workspaceId: params.workspaceId, messageIds: body.messageIds || [params.messageId], excluded: body.excluded, ...retry, source: 'companion' }) };
+    }
+    if (body.content !== undefined && messages.editMessage) {
+      return { success: true, ...await messages.editMessage({ workspaceId: params.workspaceId, messageId: params.messageId, content: body.content, ...retry, source: 'companion' }) };
+    }
+    return { status: 400, body: { error: { code: 'invalid_request', message: 'Provide content, excluded, or activeIndex.', retryable: false } } };
+  });
+  if (messages.getDiagnostics) router.register('GET', '/api/v1/workspaces/:workspaceId/messages/:messageId/diagnostics', async ({ params }) => (
+    messages.getDiagnostics({ workspaceId: params.workspaceId, messageId: params.messageId })
+  ));
+  if (messages.archiveMessages) router.register('POST', '/api/v1/workspaces/:workspaceId/archive', async ({ params, body }) => ({
+    success: true, ...await messages.archiveMessages({ workspaceId: params.workspaceId, ...body }),
+  }));
   router.register('GET', '/api/v1/workspaces/:workspaceId/scene', async ({ params }) => scene.getScene(params.workspaceId));
   router.register('PATCH', '/api/v1/workspaces/:workspaceId/scene', async ({ params, body }) => {
     const result = await scene.patchScene({ workspaceId: params.workspaceId, ...body });

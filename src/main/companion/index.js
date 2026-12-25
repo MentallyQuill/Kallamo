@@ -17,9 +17,14 @@ function createDefaultAdapters(db, { runRegistry = null, status = null, runWorkf
   const worldChanges = require('../features/worldbuild/world-changes');
   const workflow = runWorkflow || require('../workflow-runner').runWorkflow;
   const roleplay = new RoleplaySystem(db);
+  const { purgeDeadTurns } = require('../features/narrative/turn-ownership');
+  const getNarrativeEntitySystem = () => {
+    const { NarrativeEntitySystem } = require('../../../dist-main/main/features/narrative/narrative-entities');
+    return new NarrativeEntitySystem(db);
+  };
   return {
     workspaces: createWorkspaceAdapter(db, eventBus, roleplay),
-    messages: createMessageAdapter({ db, runWorkflow: workflow, runRegistry }),
+    messages: createMessageAdapter({ db, runWorkflow: workflow, runRegistry, eventBus, getNarrativeEntitySystem, purgeDeadTurns }),
     scene: createSceneAdapter({ db, roleplay, eventBus }),
     turns: createTurnAdapter({ db, roleplay, worldChanges }),
     runs: runRegistry,

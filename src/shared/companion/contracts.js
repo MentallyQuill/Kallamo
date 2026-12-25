@@ -63,6 +63,31 @@ const routeSchemas = {
     historyEdit: object({ messageId: id(), content: string() }, ['messageId', 'content']),
     regenerateMessageId: id(), idempotencyKey: string(),
   }, ['thread', 'content', 'targetId']),
+  deleteMessage: () => object({
+    expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+    deleteAttachedFilesFromMemory: { type: 'boolean' },
+  }),
+  revertMessage: () => object({
+    expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+  }),
+  moveMessages: () => object({
+    messageIds: ids(), toThread: thread(), rebuildMixed: { type: 'boolean' }, profileId: id(),
+    expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+  }, ['messageIds', 'toThread']),
+  planMove: () => object({ messageIds: ids(), toThread: thread() }, ['messageIds', 'toThread']),
+  updateMessage: () => object({
+    content: string(), excluded: { type: 'boolean' }, activeIndex: { type: 'integer', minimum: 0 },
+    messageIds: ids(), expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+  }),
+  excludeMessages: () => object({
+    messageIds: ids(), excluded: { type: 'boolean' }, expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+  }, ['messageIds', 'excluded']),
+  switchAlternative: () => object({
+    activeIndex: { type: 'integer', minimum: 0 }, expectedRevision: { type: 'integer', minimum: 0 }, idempotencyKey: string(),
+  }, ['activeIndex']),
+  archiveMessages: () => object({
+    thread: thread(), messageIds: ids(), excludedMessageIds: ids(), customTitle: string(), profileId: id(),
+  }, ['thread']),
   cancelRun: empty,
   run: empty,
   status: empty,

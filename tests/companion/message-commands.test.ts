@@ -197,4 +197,24 @@ describe('shared Companion message commands', () => {
 
     expect(deleteAttachedFiles).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1', chatId: 'w1' }));
   });
+
+  test('move keeps its event and result when a mixed-summary rebuild fails', async () => {
+    addMessage({ id: 'm2', role: 'user', createdAt: 2 });
+    addMessage({ id: 'm3', thread: 'chat', role: 'ai', createdAt: 3 });
+    db.prepare('UPDATE chats SET memoryBlocks = ? WHERE id = ?').run(JSON.stringify([
+      { id: 'mixed-1', type: 'summarized', thread: 'roleplay', messages: ['m1', 'm3'] },
+    ]), 'w1');
+    const commands = createMessageCommands({
+      db, eventBus, getNarrativeEntitySystem: () => ({ invalidateOrigin }), purgeDeadTurns, syncSummarizedIndex, cancelGenerationFor,
+      splitMixedSummary: vi.fn().mockRejectedValue(new Error('No model')),
+    });
+
+    const result = await commands.moveMessages({ workspaceId: 'w1', messageIds: ['m1'], toThread: 'chat', rebuildMixed: true });
+
+    expect(result.success).toBe(true);
+    expect(result.rebuildResults[0]).toMatchObject({ success: false, error: 'No model' });
+    expect(db.prepare('SELECT thread FROM messages WHERE id = ?').get('m1').thread).toBe('chat');
+    expect(events).toHaveLength(1);
+    expect(events[0].data.operation).toBe('move');
+  });
 });

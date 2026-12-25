@@ -8,6 +8,8 @@ import { GenerationBubble } from '../src/features/chat/GenerationBubble';
 import { eventMatchesChat, isGeneratingStream } from '../src/features/chat/ChatScreen';
 import { isComposerSubmitKey } from '../src/features/chat/ChatComposer';
 import { MessageList } from '../src/features/chat/MessageList';
+import { MessageMenu } from '../src/features/chat/MessageMenu';
+import { AlternativeSwitcher } from '../src/features/chat/AlternativeSwitcher';
 
 describe('Companion chat', () => {
   test('keeps a complete UTF-8 tail when a limit falls inside an emoji', () => {
@@ -299,5 +301,80 @@ describe('Companion chat', () => {
     expect(isGeneratingStream({ state: 'failed', error: { message: 'failed' } })).toBe(false);
     expect(isGeneratingStream({ state: 'cancelled' })).toBe(false);
     expect(isGeneratingStream({ state: 'overflow' })).toBe(true);
+  });
+
+  test('moveMessages reloads both threads and stores the new revision', async () => {
+    const client = {
+      listMessages: vi.fn().mockResolvedValue({ items: [], hasMore: false, messageRevision: 5 }),
+      moveMessages: vi.fn().mockResolvedValue({ success: true, revision: 5 }),
+    };
+    const store = new ChatMessageStore({ client, workspaceId: 'w1', thread: 'roleplay' });
+    const result = await store.moveMessages({ messageIds: ['m1'], toThread: 'chat', expectedRevision: 4 });
+    expect(result.revision).toBe(5);
+    expect(client.moveMessages).toHaveBeenCalledWith('w1', expect.objectContaining({
+      messageIds: ['m1'], toThread: 'chat', expectedRevision: 4,
+    }));
+    expect(client.listMessages).toHaveBeenCalledWith('w1', { thread: 'roleplay' });
+    expect(client.listMessages).toHaveBeenCalledWith('w1', { thread: 'chat' });
+    expect(store.messageRevision).toBe(5);
+  });
+
+  test('message conflicts reload history without discarding the draft', async () => {
+    const drafts = createDraftStore();
+    const client = {
+      listMessages: vi.fn().mockResolvedValue({ items: [], hasMore: false, messageRevision: 6 }),
+      deleteMessage: vi.fn().mockRejectedValue({ code: 'message_conflict' }),
+    };
+    const store = new ChatMessageStore({ client, drafts, workspaceId: 'w1', thread: 'roleplay' });
+    drafts.set(store.draftKey, 'keep this draft');
+    const result = await store.deleteMessage('m1', { expectedRevision: 2 });
+    expect(result.error.code).toBe('message_conflict');
+    expect(client.listMessages).toHaveBeenCalled();
+    expect(store.getDraft()).toBe('keep this draft');
+  });
+
+  test('move events match either conversation', () => {
+    const event = { workspaceId: 'w1', data: { thread: 'roleplay', fromThread: 'roleplay', toThread: 'chat' } };
+    expect(eventMatchesChat(event, 'w1', 'chat')).toBe(true);
+    expect(eventMatchesChat(event, 'w1', 'roleplay')).toBe(true);
+    expect(eventMatchesChat(event, 'w2', 'chat')).toBe(false);
+  });
+
+  test('message menu exposes context, move, revert, and delete actions', () => {
+    const html = renderToStaticMarkup(React.createElement(MessageMenu, {
+      message: { id: 'm1', role: 'ai', excluded: false }, moveTo: 'chat', defaultOpen: true,
+    }));
+    expect(html).toContain('Drop from context');
+    expect(html).toContain('Only this message');
+    expect(html).toContain('This and everything after');
+    expect(html).toContain('Choose messages');
+    expect(html).toContain('Revert roleplay here');
+    expect(html).toContain('Delete message');
+  });
+
+  test('alternative switcher shows position and boundary state', () => {
+    const html = renderToStaticMarkup(React.createElement(AlternativeSwitcher, {
+      alternatives: { activeIndex: 1, list: [{ content: 'One' }, { content: 'Two' }] }, onSwitch: () => {},
+    }));
+    expect(html).toContain('2 of 2');
+    expect(html).toContain('Previous reply');
+    expect(html).toContain('Next reply');
+    expect(html).toContain('disabled');
+  });
+
+  test('saved AI messages expose reasoning, diagnostics, attachment media, and archive actions', () => {
+    const message = {
+      id: 'a1', role: 'ai', content: '<reasoning>Consider the scene</reasoning>Reply',
+      debugNotice: JSON.stringify({ usage: { total: { input: 2, output: 1, total: 3 } }, context: { historyDropped: 2 } }),
+      attachments: [{ name: 'scene.png', mediaId: 'media-1' }],
+    };
+    const html = renderToStaticMarkup(React.createElement(MessageList, {
+      messages: [message], workspaceId: 'w1', client: { getMediaUrl: vi.fn() }, onArchive: () => {},
+    }));
+    expect(html).toContain('Reasoning');
+    expect(html).toContain('Consider the scene');
+    expect(html).toContain('Diagnostics');
+    expect(html).toContain('scene.png');
+    expect(html).toContain('Context trimmed');
   });
 });

@@ -116,13 +116,16 @@ function saveMessage(db, message) {
   if (existing) {
     const updated = columns.filter(column => column !== 'id');
     if (updated.length) {
-      db.prepare(`UPDATE messages SET ${updated.map(column => `${column} = ?`).join(', ')} WHERE id = ?`)
-        .run(...updated.map(column => values[column]), message.id);
+      const assignments = updated.map(column => column + ' = ?').join(', ');
+      db.prepare(`UPDATE messages SET ${assignments} WHERE id = ? AND chatId = ? AND thread = ?`)
+        .run(...updated.map(column => values[column]), message.id, chatId, existing.thread || thread);
     }
   } else {
+    const insertColumns = ['id', 'chatId', 'thread', ...columns.filter(column => !['id', 'chatId', 'thread'].includes(column))];
+    const remainingColumns = insertColumns.slice(3);
     const placeholders = columns.map(() => '?').join(',');
-    db.prepare(`INSERT INTO messages (${columns.join(',')}) VALUES (${placeholders})`)
-      .run(...columns.map(column => values[column]));
+    db.prepare(`INSERT INTO messages (id, chatId, thread${remainingColumns.length ? ', ' + remainingColumns.join(',') : ''}) VALUES (${placeholders})`)
+      .run(...insertColumns.map(column => values[column]));
   }
   return { success: true };
 }

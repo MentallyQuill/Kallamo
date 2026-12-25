@@ -155,9 +155,14 @@ export const AppProvider = ({ children }) => {
           detail: { workspaceId: payload.workspaceId, enabled: payload.experienceMode === 'roleplay' },
         }));
       }
-      const active = payload.workspaceId === activeChatIdRef.current
-        && (!payload.thread || payload.thread === chatSessionRef.current.activeThread);
-      if (active) chatSessionRef.current.refreshChats(payload.workspaceId).catch(() => {});
+      const active = payload.workspaceId === activeChatIdRef.current && (payload.operation === 'move'
+        ? [payload.fromThread, payload.toThread].includes(chatSessionRef.current.activeThread)
+        : (!payload.thread || payload.thread === chatSessionRef.current.activeThread));
+      if (active && payload.operation === 'move') {
+        const threads = [payload.fromThread, payload.toThread].filter(Boolean);
+        Promise.all(threads.map(thread => chatSessionRef.current.loadLatestChatMessages(payload.workspaceId, thread))).catch(() => {});
+        api.getChats?.().then(setChats).catch(() => {});
+      } else if (active) chatSessionRef.current.refreshChats(payload.workspaceId).catch(() => {});
       else api.getChats?.().then(setChats).catch(() => {});
     };
     const unsubGeneration = api.onCompanionGenerationChanged?.(payload => {

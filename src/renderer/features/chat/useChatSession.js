@@ -464,35 +464,29 @@ export function useChatSession({ api, setChats, setCurrentView }) {
     if (!message) return;
 
     try {
-      const alternatives = typeof message.alternatives === 'string' ? JSON.parse(message.alternatives) : message.alternatives;
-      if (!alternatives?.list || targetIndex < 0 || targetIndex >= alternatives.list.length) return;
-
-      alternatives.activeIndex = targetIndex;
-      const selected = alternatives.list[targetIndex];
-      const updatedMessage = {
-        ...message,
-        id: `msg_${crypto.randomUUID()}`,
-        debugNoticeFrom: message.id,
-        content: selected.content,
-        aiName: selected.aiName,
-        aiColor: selected.aiColor,
-        createdAt: selected.createdAt,
-        alternatives: JSON.stringify(alternatives)
-      };
-
-      // The shown reply is only removed once its replacement is saved, and the copy is
-      // withdrawn if the story cannot let go of the shown reply.
-      await api.saveMessage(updatedMessage);
-      try {
-        await api.deleteMessage(messageId);
-      } catch (error) {
-        await api.deleteMessage(updatedMessage.id);
-        throw error;
+      if (typeof api.switchAlternative === 'function') {
+        const result = await api.switchAlternative(activeChatId, messageId, targetIndex);
+        if (result && result.success === false) throw new Error(result.error || 'Could not switch alternatives.');
+        await loadLatestChatMessages(activeChatId, message.thread || activeThreadRef.current);
+      } else {
+        // Compatibility with embedders that have not loaded the new preload
+        // bridge yet: retain the original save/replace/delete flow.
+        const alternatives = typeof message.alternatives === 'string' ? JSON.parse(message.alternatives) : message.alternatives;
+        if (!alternatives?.list || targetIndex < 0 || targetIndex >= alternatives.list.length) return;
+        alternatives.activeIndex = targetIndex;
+        const selected = alternatives.list[targetIndex];
+        const updatedMessage = {
+          ...message, id: `msg_${crypto.randomUUID()}`, debugNoticeFrom: message.id,
+          content: selected.content, aiName: selected.aiName, aiColor: selected.aiColor,
+          createdAt: selected.createdAt, alternatives: JSON.stringify(alternatives),
+        };
+        await api.saveMessage(updatedMessage);
+        try { await api.deleteMessage(messageId); }
+        catch (error) { await api.deleteMessage(updatedMessage.id); throw error; }
+        const deferred = await api.deferNarrativeStateTurn?.(activeChatId, updatedMessage.id);
+        if (deferred?.success) updatedMessage.debugNotice = deferred.debugNotice;
+        setActiveMessages(previous => previous.map(item => item.id === messageId ? updatedMessage : item));
       }
-      // Narrative State analyzes the kept reply once, when the story continues.
-      const deferred = await api.deferNarrativeStateTurn?.(activeChatId, updatedMessage.id);
-      if (deferred?.success) updatedMessage.debugNotice = deferred.debugNotice;
-      setActiveMessages(previous => previous.map(item => item.id === messageId ? updatedMessage : item));
       window.dispatchEvent(new CustomEvent('roleplay-state-change', { detail: { workspaceId: activeChatId } }));
     } catch (error) {
       console.error('Error switching alternative response:', error);
@@ -525,6 +519,7 @@ export function useChatSession({ api, setChats, setCurrentView }) {
     handleDeleteChat,
     handleSaveChat,
     refreshChats,
+    loadLatestChatMessages,
     handleSendMessage,
     handleRegenerateMessage,
     handleEditUserMessage,

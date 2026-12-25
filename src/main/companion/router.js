@@ -109,6 +109,12 @@ function contractFor(method, pattern) {
   if (method === 'POST' && pattern === '/api/v1/pair') return 'pair';
   if (method === 'POST' && pattern.endsWith('/experience-mode')) return 'experienceMode';
   if (method === 'POST' && pattern.endsWith('/messages')) return 'sendMessage';
+  if (method === 'POST' && pattern.endsWith('/messages/:messageId/delete')) return 'deleteMessage';
+  if (method === 'POST' && pattern.endsWith('/messages/:messageId/revert')) return 'revertMessage';
+  if (method === 'POST' && pattern.endsWith('/messages/move/plan')) return 'planMove';
+  if (method === 'POST' && pattern.endsWith('/messages/move')) return 'moveMessages';
+  if (method === 'POST' && pattern.endsWith('/archive')) return 'archiveMessages';
+  if (method === 'PATCH' && pattern.endsWith('/messages/:messageId')) return 'updateMessage';
   if (method === 'PATCH' && pattern.endsWith('/scene')) return 'patchScene';
   if (method === 'POST' && /\/runs\/[^/]+\/cancel$/.test(pattern)) return 'cancelRun';
   return null;

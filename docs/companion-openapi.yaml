@@ -122,6 +122,93 @@ paths:
       responses:
         '202': { $ref: '#/components/responses/Ok' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/workspaces/{workspaceId}/messages/{messageId}/delete:
+    post:
+      summary: Permanently delete one message
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCommandInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/MessageConflict' }
+  /api/v1/workspaces/{workspaceId}/messages/{messageId}/revert:
+    post:
+      summary: Delete every later message in the selected conversation
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCommandInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/MessageConflict' }
+  /api/v1/workspaces/{workspaceId}/messages/move:
+    post:
+      summary: Move messages between Chat and Roleplay
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoveMessagesInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/MessageConflict' }
+  /api/v1/workspaces/{workspaceId}/messages/move/plan:
+    post:
+      summary: Preview a conversation move without changing messages
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovePlanInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /api/v1/workspaces/{workspaceId}/messages/{messageId}:
+    patch:
+      summary: Edit content, toggle context exclusion, or switch an alternative
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/MessageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMessageInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '409': { $ref: '#/components/responses/MessageConflict' }
+  /api/v1/workspaces/{workspaceId}/messages/{messageId}/diagnostics:
+    get:
+      summary: Read the full saved diagnostics record for one reply
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/MessageId'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /api/v1/workspaces/{workspaceId}/archive:
+    post:
+      summary: Archive selected messages from a conversation
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArchiveInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
   /api/v1/runs/{runId}/cancel:
     post:
       summary: Cancel a generation run
@@ -257,6 +344,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1 }
     RunId:
       name: runId
       in: path
@@ -287,6 +379,11 @@ components:
           schema: { type: object, additionalProperties: true }
     Conflict:
       description: Conflict with current resource state
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    MessageConflict:
+      description: The workspace message revision changed; reload and retry
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }
@@ -331,6 +428,51 @@ components:
             content: { type: string }
         regenerateMessageId: { type: string }
         idempotencyKey: { type: string }
+    MessageCommandInput:
+      type: object
+      additionalProperties: true
+      properties:
+        expectedRevision: { type: integer, minimum: 0 }
+        idempotencyKey: { type: string }
+        deleteAttachedFilesFromMemory: { type: boolean }
+    MoveMessagesInput:
+      type: object
+      additionalProperties: true
+      required: [messageIds, toThread]
+      properties:
+        messageIds: { type: array, items: { type: string, minLength: 1 }, uniqueItems: true }
+        toThread: { type: string, enum: [chat, roleplay] }
+        rebuildMixed: { type: boolean }
+        profileId: { type: string }
+        expectedRevision: { type: integer, minimum: 0 }
+        idempotencyKey: { type: string }
+    MovePlanInput:
+      type: object
+      additionalProperties: true
+      required: [messageIds, toThread]
+      properties:
+        messageIds: { type: array, items: { type: string, minLength: 1 }, uniqueItems: true }
+        toThread: { type: string, enum: [chat, roleplay] }
+    UpdateMessageInput:
+      type: object
+      additionalProperties: true
+      properties:
+        content: { type: string }
+        excluded: { type: boolean }
+        activeIndex: { type: integer, minimum: 0 }
+        messageIds: { type: array, items: { type: string, minLength: 1 }, uniqueItems: true }
+        expectedRevision: { type: integer, minimum: 0 }
+        idempotencyKey: { type: string }
+    ArchiveInput:
+      type: object
+      additionalProperties: true
+      required: [thread]
+      properties:
+        thread: { type: string, enum: [chat, roleplay] }
+        messageIds: { type: array, items: { type: string, minLength: 1 }, uniqueItems: true }
+        excludedMessageIds: { type: array, items: { type: string, minLength: 1 }, uniqueItems: true }
+        customTitle: { type: string }
+        profileId: { type: string }
     ScenePatchInput:
       type: object
       additionalProperties: true

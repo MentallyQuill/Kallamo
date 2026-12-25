@@ -112,6 +112,22 @@ describe('Companion shared session', () => {
     ]));
   });
 
+  test('forwards desktop message mutations without forwarding desktop generation tokens', () => {
+    const notifications = rendererNotifications({
+      type: 'messages.changed', workspaceId: 'w1',
+      data: { source: 'desktop', operation: 'delete', thread: 'roleplay', messageId: 'm1', revision: 4 },
+    });
+    expect(notifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        channel: 'companion:messages:changed',
+        payload: expect.objectContaining({ workspaceId: 'w1', operation: 'delete', revision: 4 }),
+      }),
+    ]));
+    expect(rendererNotifications({
+      type: 'generation.token', workspaceId: 'w1', data: { source: 'desktop', thread: 'chat' },
+    })).toEqual([]);
+  });
+
   test('rejects stale session revisions with the current snapshot', () => {
     const bus = createEventBus();
     const sessions = createSessionStore(db, bus);

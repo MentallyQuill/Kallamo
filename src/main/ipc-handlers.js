@@ -27,6 +27,7 @@ const {
   planThreadMove
 } = require('./features/chat/archive-store');
 const { expandStoryMove } = require('./features/chat/thread-move');
+const { createMessageCommands, nextMessageRevision, normalizeAlternatives, publishMessageChange } = require('./features/chat/message-commands');
 const { normalizeThread, threadSummaryBlocks, readThreadState, writeThreadState, messageThread, clampShare, DESK_SOURCES } = require('./features/chat/threads');
 const { parseMemoryBlocks } = require('./features/chat/archive-coverage');
 const { selectActiveMessages, selectArchivableMessages, coverageStats } = require('./features/chat/archive-coverage');
@@ -50,6 +51,20 @@ entitiesStore.onRelationshipChanged(change => worldbuildData.recordRelationship(
 const dataDir = require('./database/data-dir').dataDirectory();
 const profilesDir = path.join(dataDir, 'AI Profiles');
 const chatsDir = path.join(dataDir, 'ChatHistory');
+let sharedMessageCommands = null;
+function getMessageCommandService() {
+  if (!sharedMessageCommands) {
+    const hub = require('./companion/hub').getCompanionHub(db);
+    sharedMessageCommands = createMessageCommands({
+      db,
+      chatsDir,
+      // Always publish through the hub's current bus; bridge restarts replace
+      // the bus while this service remains alive.
+      eventBus: { publish: event => hub.eventBus.publish(event) },
+    });
+  }
+  return sharedMessageCommands;
+}
 const worldIndexJobs = new Map();
 const { createEntityImages } = require('./features/worldbuild/entity-images');
 const { purgeWorkspace } = require('./features/workspace/workspace-ownership');
@@ -5208,107 +5223,64 @@ ipcMain.handle('get-message-debug-notice', async (event, messageId) => {
 
 ipcMain.handle('save-message', async (event, message) => {
   try {
-    return saveMessage(db, message);
+    const existing = message?.id
+      ? db.prepare('SELECT * FROM messages WHERE id = ?').get(message.id)
+      : null;
+    if (existing && message.content !== undefined && message.content !== existing.content) {
+      return await getMessageCommandService().editMessage({
+        workspaceId: existing.chatId, messageId: message.id, content: message.content,
+        expectedRevision: message.expectedRevision, idempotencyKey: message.idempotencyKey, source: 'desktop',
+      });
+    }
+    const saved = saveMessage(db, message);
+    const alternativesChanged = message.alternatives !== undefined && (!existing || JSON.stringify(message.alternatives) !== JSON.stringify(existing.alternatives));
+    if (alternativesChanged) {
+      const hub = require('./companion/hub').getCompanionHub(db);
+      const revision = nextMessageRevision(db, existing?.chatId || message.chatId);
+      publishMessageChange(hub.eventBus, {
+        workspaceId: existing?.chatId || message.chatId, source: 'desktop',
+        operation: existing ? 'edit' : 'regenerate', thread: message.thread || existing?.thread,
+        messageId: message.id, messageIds: [message.id], revision,
+        alternatives: normalizeAlternatives(message.alternatives),
+      });
+    }
+    return saved;
   } catch (e) {
     console.error("Error saving message:", e);
     throw e;
   }
 });
 
-ipcMain.handle('delete-message', async (event, messageId, deleteAttachedFilesFromMemory) => {
+ipcMain.handle('switch-alternative', async (event, { workspaceId, messageId, activeIndex, expectedRevision, idempotencyKey } = {}) => {
   try {
-    const asked = db.prepare("SELECT chatId, thread FROM messages WHERE id = ? AND role = 'user'").get(messageId);
-    const newestAsked = asked && db.prepare("SELECT id FROM messages WHERE chatId = ? AND thread = ? AND role = 'user' ORDER BY createdAt DESC, id DESC LIMIT 1")
-      .get(asked.chatId, asked.thread);
-    if (newestAsked?.id === messageId) require('./workflow-runner').cancelGenerationFor(asked.chatId, asked.thread);
-    const narrativeOrigin = db.prepare("SELECT chatId FROM messages WHERE id = ? AND role = 'ai'").get(messageId);
-    if (narrativeOrigin) {
-      getNarrativeEntitySystem().invalidateOrigin(narrativeOrigin.chatId, messageId, 'deleted');
-      db.prepare('DELETE FROM roleplay_message_frames WHERE workspace_id = ? AND origin_id = ?')
-        .run(narrativeOrigin.chatId, messageId);
-      purgeDeadTurns(db, narrativeOrigin.chatId);
-    }
-    if (deleteAttachedFilesFromMemory) {
-      const msgObj = db.prepare('SELECT chatId, attachedFiles FROM messages WHERE id = ?').get(messageId);
-      if (msgObj && msgObj.attachedFiles) {
-        let filesList = [];
-        try {
-          filesList = JSON.parse(msgObj.attachedFiles);
-        } catch (err) { }
+    return await getMessageCommandService().switchAlternative({ workspaceId, messageId, activeIndex, expectedRevision, idempotencyKey, source: 'desktop' });
+  } catch (error) {
+    console.error('Error switching message alternative:', error);
+    throw error;
+  }
+});
 
-        if (Array.isArray(filesList) && filesList.length > 0) {
-          const chatId = msgObj.chatId;
-          const chat = db.prepare('SELECT knowledgeFiles FROM chats WHERE id = ?').get(chatId);
-          let chatKbFiles = [];
-          if (chat && chat.knowledgeFiles) {
-            try {
-              chatKbFiles = JSON.parse(chat.knowledgeFiles);
-            } catch (err) { }
-          }
-
-          for (const file of filesList) {
-            try {
-              deleteChunksFromDb(chatId, 'chat_kb', file.name);
-
-              const kbPath = path.join(chatsDir, chatId, 'KnowledgeBase', file.name);
-              if (fs.existsSync(kbPath)) fs.unlinkSync(kbPath);
-
-              const filesPath = path.join(chatsDir, chatId, 'Files', file.name);
-              if (fs.existsSync(filesPath)) fs.unlinkSync(filesPath);
-
-              const mediaPath = path.join(chatsDir, chatId, 'Media', file.name);
-              if (fs.existsSync(mediaPath)) fs.unlinkSync(mediaPath);
-
-              chatKbFiles = chatKbFiles.filter(f => f.name !== file.name);
-            } catch (err) {
-              console.error(`Error deleting attached file ${file.name} on message deletion:`, err);
-            }
-          }
-
-          db.prepare('UPDATE chats SET knowledgeFiles = ? WHERE id = ?').run(JSON.stringify(chatKbFiles), chatId);
-        }
-      }
-    }
-
+ipcMain.handle('delete-message', async (event, messageId, deleteAttachedFilesFromMemory, options = {}) => {
+  try {
     const owner = db.prepare('SELECT chatId FROM messages WHERE id = ?').get(messageId);
-    db.prepare('DELETE FROM messages WHERE id = ?').run(messageId);
-    if (owner && owner.chatId) syncSummarizedIndex(db, owner.chatId);
-    return { success: true };
+    if (!owner) {
+      const error = new Error('Message not found.');
+      error.code = 'not_found';
+      throw error;
+    }
+    return await getMessageCommandService().deleteMessage({
+      workspaceId: owner.chatId, messageId, deleteAttachedFilesFromMemory,
+      expectedRevision: options.expectedRevision, idempotencyKey: options.idempotencyKey, source: 'desktop',
+    });
   } catch (e) {
     console.error("Error deleting message:", e);
     throw e;
   }
 });
 
-ipcMain.handle('revert-chat-to-message', async (event, { chatId, messageId }) => {
+ipcMain.handle('revert-chat-to-message', async (event, { chatId, messageId, expectedRevision, idempotencyKey }) => {
   try {
-    // Reverting only reaches the conversation the message is in.
-    const thread = messageThread(db, messageId) || 'chat';
-    const messages = db.prepare('SELECT id FROM messages WHERE chatId = ? AND thread = ? ORDER BY createdAt ASC, id ASC').all(chatId, thread);
-    const targetIndex = messages.findIndex(m => m.id === messageId);
-    if (targetIndex === -1) throw new Error("Message not found in this chat");
-
-    const toDelete = messages.slice(targetIndex + 1);
-    if (toDelete.length > 0) {
-      const aiOrigins = db.prepare(`
-        SELECT id FROM messages WHERE chatId = ? AND id IN (${toDelete.map(() => '?').join(',')}) AND role = 'ai'
-        ORDER BY createdAt DESC
-      `).all(chatId, ...toDelete.map(message => message.id));
-      for (const origin of aiOrigins) getNarrativeEntitySystem().invalidateOrigin(chatId, origin.id, 'deleted');
-      const deleteFrame = db.prepare('DELETE FROM roleplay_message_frames WHERE workspace_id = ? AND origin_id = ?');
-      for (const origin of aiOrigins) deleteFrame.run(chatId, origin.id);
-      const deleteStmt = db.prepare('DELETE FROM messages WHERE id = ?');
-      const transaction = db.transaction((ids) => {
-        for (const id of ids) {
-          deleteStmt.run(id);
-        }
-      });
-      transaction(toDelete.map(m => m.id));
-      // The story state is already back where it was; what the removed turns wrote goes now.
-      purgeDeadTurns(db, chatId);
-      syncSummarizedIndex(db, chatId);
-    }
-    return { success: true };
+    return await getMessageCommandService().revertToMessage({ workspaceId: chatId, messageId, expectedRevision, idempotencyKey, source: 'desktop' });
   } catch (e) {
     console.error("Error reverting chat to message:", e);
     throw e;
@@ -5425,28 +5397,16 @@ ipcMain.handle('get-archived-message-details', async (event, { chatId, messageId
 // What a move between the Chat and the Roleplay would do, for the confirmation to show.
 ipcMain.handle('plan-thread-move', async (event, { chatId, messageIds, toThread }) => {
   try {
-    const target = normalizeThread(toThread);
-    const scope = expandStoryMove(db, chatId, messageIds, target);
-    const plan = planThreadMove(db, chatId, scope.ids, target);
-    return { success: true, ...plan, takesBack: scope.takeBack.length, addedForStory: scope.added };
+    return await getMessageCommandService().planMove({ workspaceId: chatId, messageIds, toThread });
   } catch (e) {
     console.error('Error planning a conversation move:', e);
     return { success: false, error: e.message };
   }
 });
 
-ipcMain.handle('move-messages-to-thread', async (event, { chatId, messageIds, toThread }) => {
+ipcMain.handle('move-messages-to-thread', async (event, { chatId, messageIds, toThread, rebuildMixed, profileId, expectedRevision, idempotencyKey }) => {
   try {
-    const target = normalizeThread(toThread);
-    const scope = expandStoryMove(db, chatId, messageIds, target);
-    // Newest first, as a revert does, so each turn is taken back over the state the next one left.
-    for (const originId of scope.takeBack) {
-      getNarrativeEntitySystem().invalidateOrigin(chatId, originId, 'deleted');
-      db.prepare('DELETE FROM roleplay_message_frames WHERE workspace_id = ? AND origin_id = ?').run(chatId, originId);
-    }
-    if (scope.takeBack.length) purgeDeadTurns(db, chatId);
-    const result = moveMessagesToThread(db, chatId, scope.ids, target);
-    return { success: true, ...result, takenBack: scope.takeBack.length };
+    return await getMessageCommandService().moveMessages({ workspaceId: chatId, messageIds, toThread, rebuildMixed, profileId, expectedRevision, idempotencyKey, source: 'desktop' });
   } catch (e) {
     console.error('Error moving messages between conversations:', e);
     return { success: false, error: e.message };
@@ -5473,10 +5433,9 @@ ipcMain.handle('split-mixed-summaries', async (event, { chatId, blockIds, profil
   }
 });
 
-ipcMain.handle('set-messages-excluded', async (event, { chatId, messageIds, excluded }) => {
+ipcMain.handle('set-messages-excluded', async (event, { chatId, messageIds, excluded, expectedRevision, idempotencyKey }) => {
   try {
-    const result = setMessagesExcluded(db, chatId, messageIds, excluded);
-    return { success: true, ...result };
+    return await getMessageCommandService().setExcluded({ workspaceId: chatId, messageIds, excluded, expectedRevision, idempotencyKey, source: 'desktop' });
   } catch (e) {
     console.error("Error updating excluded messages:", e);
     return { success: false, error: e.message };

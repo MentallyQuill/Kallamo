@@ -1,5 +1,6 @@
 const { randomUUID } = require('crypto');
 const { normalizeThread } = require('../features/chat/threads');
+const { normalizeAlternatives } = require('../features/chat/message-commands');
 
 const CONTENT_LIMIT = 64 * 1024;
 const REASONING_LIMIT = 16 * 1024;
@@ -56,6 +57,8 @@ function messageOf(message) {
     id: message.id || null, thread: message.thread || null, role: message.role || null,
     content: content?.value || '', snapshotTruncated: Boolean(content?.truncated),
     aiName: message.aiName || null, aiColor: message.aiColor || null,
+    alternatives: normalizeAlternatives(message.alternatives),
+    debugNotice: message.debugNotice || '',
   };
 }
 
@@ -309,10 +312,13 @@ function createRunRegistry({ eventBus, runWorkflow, cancelGeneration, cancelGene
               run.content = bounded.value;
               run.snapshotTruncated ||= bounded.truncated;
             }
-            const finalMessage = result?.aiMessage || result?.message || (run.messageId ? {
+            await input.onComplete?.(result, run);
+            const storedFinalMessage = run.messageId && hasTable(db, 'messages')
+              ? db.prepare('SELECT * FROM messages WHERE id = ? AND chatId = ?').get(run.messageId, run.workspaceId)
+              : null;
+            const finalMessage = storedFinalMessage || result?.aiMessage || result?.message || (run.messageId ? {
               id: run.messageId, thread: run.thread, role: 'ai', content: finalContent || '',
             } : null);
-            await input.onComplete?.(result, run);
             publish('generation.completed', run, { message: messageOf(finalMessage), messageId: run.messageId });
           }
         }

@@ -1,10 +1,10 @@
 # Kallamo Companion Beta for Windows x64
 
-Community preview 2.0.3-beta.1 combines official Kallamo 2.0.3, the optional v1 bridge and Companion 0.1.0. It excludes the personal fork’s narrative changes. The Windows installer is unsigned. Verify its SHA-256 digest against the published checksum before running it.
+Community preview 2.0.3-beta.2 combines official Kallamo 2.0.3, the optional v1 bridge and Companion 0.1.0. It excludes the personal fork’s narrative changes. The Windows installer is unsigned. Verify its SHA-256 digest against the published checksum before running it.
 
 ## Install and pair
 
-1. Run `Kallamo-Companion-Setup-2.0.3-beta.1.exe`. Keep the separate installation folder. Start **Kallamo Companion Beta** from the Start menu.
+1. Run `Kallamo-Companion-Setup-2.0.3-beta.2.exe`. Keep the separate installation folder. Start **Kallamo Companion Beta** from the Start menu.
 2. The beta starts with its own example data. Use a sample workspace or import a copy through Kallamo. Configure a model profile if you want to generate a reply. Keep the desktop app open while using the phone.
 3. Go to **Settings → About → Kallamo Companion**. Choose your PC’s private Wi-Fi or Tailscale IPv4 address and select **Save bind**. Port 47343 is the default. The initial address 127.0.0.1 works on the PC only.
 4. Enable the bridge. On the phone, visit `http://<PC-address>:47343/` in a browser. Use the same trusted network or tailnet. No phone installer is required.
@@ -29,8 +29,8 @@ The desktop holds provider credentials. Browser storage holds the device token. 
 The source patch targets the exact official v2.0.3 tree. It includes the browser source and bridge hooks while retaining the host application's identity and update settings. Apply it only to a clean source checkout. Building the patched source uses the host's normal profile, so use a disposable account for testing. Use the beta installer for side-by-side use.
 
 ```sh
-git apply --check Kallamo-Companion-Bridge-2.0.3-beta.1.patch
-git apply Kallamo-Companion-Bridge-2.0.3-beta.1.patch
+git apply --check Kallamo-Companion-Bridge-2.0.3-beta.2.patch
+git apply Kallamo-Companion-Bridge-2.0.3-beta.2.patch
 npm ci
 npm --prefix companion ci
 npm run build

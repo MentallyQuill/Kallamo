@@ -316,6 +316,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getChatMessagePage: (params) => ipcRenderer.invoke('get-chat-message-page', params),
   getMessageDebugNotice: (messageId) => ipcRenderer.invoke('get-message-debug-notice', messageId),
   saveMessage: (message) => ipcRenderer.invoke('save-message', message),
+  switchAlternative: (workspaceId, messageId, activeIndex, options = {}) =>
+    ipcRenderer.invoke('switch-alternative', { workspaceId, messageId, activeIndex, ...options }),
   deleteMessage: (messageId, shouldDeleteFiles) => ipcRenderer.invoke('delete-message', messageId, shouldDeleteFiles),
   revertChatToMessage: (chatId, messageId) => ipcRenderer.invoke('revert-chat-to-message', { chatId, messageId }),
   executeSummarization: (args) => ipcRenderer.invoke('execute-summarization', args),

@@ -55,7 +55,7 @@ function publishMessageChange(eventBus, {
   revision,
   ...metadata
 }) {
-  eventBus.publish({
+  eventBus?.publish?.({
     type: 'messages.changed',
     workspaceId,
     data: {
@@ -122,12 +122,15 @@ function invalid(message, code = 'invalid_request') {
 function createMessageCommands({
   db,
   eventBus,
-  getNarrativeEntitySystem,
-  purgeDeadTurns = () => {},
+  getNarrativeEntitySystem = () => {
+    const { NarrativeEntitySystem } = require('../../../../dist-main/main/features/narrative/narrative-entities');
+    return new NarrativeEntitySystem(db);
+  },
+  purgeDeadTurns = (...args) => require('../narrative/turn-ownership.js').purgeDeadTurns(...args),
   syncSummarizedIndex = syncArchiveIndex,
-  splitMixedSummary = async () => ({ success: true }),
-  cancelGenerationFor = () => {},
-  deferNarrativeStateTurn = () => '',
+  splitMixedSummary = input => require('../../workflow-runner.js').splitMixedSummary(input),
+  cancelGenerationFor = (...args) => require('../../workflow-runner.js').cancelGenerationFor(...args),
+  deferNarrativeStateTurn = (...args) => require('../../workflow-runner.js').deferNarrativeStateTurn(...args),
   deleteChunksFromDb = null,
   deleteAttachedFiles = null,
   chatsDir = null,
@@ -167,7 +170,11 @@ function createMessageCommands({
     if (!idempotencyKey) return execute();
     const key = idempotencyKeyFor(workspaceId, idempotencyKey);
     const fingerprint = stableStringify({ operation, ...payload });
-    if (inFlight.has(key)) return inFlight.get(key);
+    const pendingEntry = inFlight.get(key);
+    if (pendingEntry) {
+      if (pendingEntry.payload !== fingerprint) throw idempotencyConflict();
+      return pendingEntry.promise;
+    }
     const previous = idempotency.get(key);
     if (previous) {
       if (previous.payload !== fingerprint) throw idempotencyConflict();
@@ -188,7 +195,7 @@ function createMessageCommands({
           inFlight.delete(key);
           throw error;
         });
-        inFlight.set(key, pending);
+        inFlight.set(key, { payload: fingerprint, promise: pending });
         return pending;
       }
       return remember(response);
@@ -207,6 +214,7 @@ function createMessageCommands({
       error.status = 409;
       error.current = { revision: current, messageIds: affectedIds };
       error.messageIds = affectedIds;
+      error.details = { current: error.current };
       throw error;
     }
   }
@@ -434,7 +442,11 @@ function createMessageCommands({
         return (async () => {
           const results = [];
           for (const summary of response.mixedSummaries) {
-            results.push(await splitMixedSummary({ chatId: workspaceId, blockId: summary.id, profileId }));
+            try {
+              results.push(await splitMixedSummary({ chatId: workspaceId, blockId: summary.id, profileId }));
+            } catch (error) {
+              results.push({ success: false, error: error.message || String(error) });
+            }
           }
           response.rebuildResults = results;
           return publish();
