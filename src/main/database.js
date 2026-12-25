@@ -24,28 +24,8 @@ const dataDirectories = require('./database/data-dir');
 const { releaseAdvancedConnections } = require('./features/llm/connection-release');
 const { takePreparedBackup } = require('./database/pre-update-backup');
 
-const appDataPath = dataDirectories.appDataPath();
-
-const oldDataDir1 = path.join(appDataPath, 'AI Writer Companion');
-const oldDataDir2 = path.join(appDataPath, 'Kalamo');
+// Preview profiles must never import or rename an existing Kallamo or legacy profile.
 const dataDir = dataDirectories.dataDirectory();
-
-if (fs.existsSync(oldDataDir2) && !fs.existsSync(dataDir)) {
-  try {
-    fs.renameSync(oldDataDir2, dataDir);
-    console.log(`[Branding Migration] Successfully renamed data directory from "${oldDataDir2}" to "${dataDir}"`);
-  } catch (e) {
-    console.error(`[Branding Migration] Directory rename failed, attempting to copy instead:`, e);
-  }
-} else if (fs.existsSync(oldDataDir1) && !fs.existsSync(dataDir)) {
-  try {
-    fs.renameSync(oldDataDir1, dataDir);
-    console.log(`[Branding Migration] Successfully renamed data directory from "${oldDataDir1}" to "${dataDir}"`);
-  } catch (e) {
-    console.error(`[Branding Migration] Directory rename failed, attempting to copy instead:`, e);
-  }
-}
-
 const dbPath = path.join(dataDir, 'kallamo.db');
 const oldDbPath = path.join(dataDir, 'companion.db');
 

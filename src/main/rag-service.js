@@ -31,8 +31,7 @@ function countTokens(text) {
     }
 }
 
-const appDataPath = process.env.APPDATA || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support') : path.join(os.homedir(), '.local', 'share'));
-const dataDir = path.join(appDataPath, 'Kallamo');
+const dataDir = require('./database/data-dir').dataDirectory();
 const profilesDir = path.join(dataDir, 'AI Profiles');
 const chatsDir = path.join(dataDir, 'ChatHistory');
 

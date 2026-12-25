@@ -1,8 +1,15 @@
 const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
-app.setName('Kallamo');
+const { PROFILE_NAME } = require('./main/database/data-dir');
+app.setName(PROFILE_NAME);
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+// Set both paths before the instance lock, logging and browser storage are initialized.
+const profile = path.join(app.getPath('appData'), PROFILE_NAME);
+fs.mkdirSync(profile, { recursive: true });
+app.setPath('userData', profile);
+app.setPath('sessionData', profile);
+if (process.platform === 'win32') app.setAppUserModelId('io.github.mentallyquill.kallamo.companion.beta');
 const log = require('electron-log');
 const { appFilePath } = require('../dist-main/shared/app-file-url');
 
@@ -59,7 +66,7 @@ app.on('second-instance', () => {
 require('./main/perf-monitor').install();
 require('./main/hang-log').install();
 const splash = require('./main/splash');
-const updater = require('./main/updater');
+// Manual preview updates only. Never load the official updater or its IPC handlers.
 let companionBridge = null;
 let companionDb = null;
 
@@ -239,14 +246,12 @@ function createWindow () {
     });
   }
 
-  updater.attachWindow(mainWindow);
 
   return mainWindow;
 }
 
 app.whenReady().then(async () => {
   await splash.open();
-  if (await updater.runAtLaunch(splash) === 'install') return;
 
   const migratingStage = openedByNewVersion() ? 'migrating' : 'opening';
   splash.setStatus({ stage: migratingStage });

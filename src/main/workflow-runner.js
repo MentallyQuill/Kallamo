@@ -132,8 +132,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 
-const appDataPath = process.env.APPDATA || (process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support') : path.join(os.homedir(), '.local', 'share'));
-const dataDir = path.join(appDataPath, 'Kallamo');
+const dataDir = require('./database/data-dir').dataDirectory();
 const chatsDir = path.join(dataDir, 'ChatHistory');
 const profilesDir = path.join(dataDir, 'AI Profiles');
 

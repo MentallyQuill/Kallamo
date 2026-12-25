@@ -1,8 +1,8 @@
 {
-  "name": "kallamo",
-  "version": "2.0.3",
-  "description": "Kallamo",
-  "desktopName": "Kallamo",
+  "name": "kallamo-companion-beta",
+  "version": "2.0.3-beta.1",
+  "description": "Independent Kallamo desktop preview with Companion Bridge",
+  "desktopName": "Kallamo Companion Beta",
   "main": "src/main.js",
   "scripts": {
     "dev": "vite",
@@ -19,11 +19,12 @@
     "start": "npm run build && electron .",
     "electron:dev": "npm run build:narrative && concurrently -k \"npm run dev\" \"electron .\"",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run dist:beta",
+    "dist:beta": "npm run build && electron-builder --win nsis --x64 --publish never && node tools/verify-beta.cjs"
   },
   "build": {
-    "appId": "com.kallamo.app",
-    "productName": "Kallamo",
+    "appId": "io.github.mentallyquill.kallamo.companion.beta",
+    "productName": "Kallamo Companion Beta",
     "directories": {
       "output": "release"
     },
@@ -46,44 +47,22 @@
       "node_modules/@kallamo/**/*",
       "node_modules/@img/**/*"
     ],
-    "fileAssociations": [
-      {
-        "ext": "klp",
-        "name": "Kallamo AI Profile",
-        "description": "Kallamo Portable AI Profile Package"
-      },
-      {
-        "ext": "klw",
-        "name": "Kallamo Workflow",
-        "description": "Kallamo Portable Multi-Step Workflow Package"
-      },
-      {
-        "ext": "klkb",
-        "name": "Kallamo Knowledge Base",
-        "description": "Kallamo Portable Knowledge Base Package"
-      },
-      {
-        "ext": "klwb",
-        "name": "Kallamo Worldbuild",
-        "description": "Kallamo Portable Worldbuild Package"
-      }
-    ],
     "win": {
       "target": "nsis",
       "icon": "src/assets/icon.ico"
     },
     "nsis": {
-      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "artifactName": "Kallamo-Companion-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Kallamo",
+      "shortcutName": "Kallamo Companion Beta",
       "installerIcon": "build/installerIcon.ico",
       "uninstallerIcon": "build/uninstallerIcon.ico",
       "installerHeader": "build/installerHeader.bmp",
       "installerSidebar": "build/installerSidebar.bmp",
-      "include": "build/installer.nsh"
+      "deleteAppDataOnUninstall": false
     },
     "mac": {
       "target": "dmg",
@@ -100,13 +79,7 @@
       "maintainer": "Jonathan Ferreira da Conceição <jonathanfcon@gmail.com>",
       "syncDesktopName": true
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "Kallamo",
-        "repo": "Kallamo"
-      }
-    ],
+    "publish": null,
     "compression": "maximum",
     "electronLanguages": [
       "en-US",
