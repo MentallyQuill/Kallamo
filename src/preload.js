@@ -485,5 +485,31 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const listener = (event, data) => callback(data);
     ipcRenderer.on('update-outdated', listener);
     return () => ipcRenderer.off('update-outdated', listener);
-  }
+  },
+
+  // --- COMPANION SESSION & SETTINGS ---
+  setCompanionSession: (session) => ipcRenderer.invoke('companion:session:set', session),
+  getCompanionSession: () => ipcRenderer.invoke('companion:session:get'),
+  onCompanionSessionChanged: (callback) => {
+    const listener = (event, session) => callback(session);
+    ipcRenderer.on('companion:session:changed', listener);
+    return () => ipcRenderer.off('companion:session:changed', listener);
+  },
+  onCompanionGenerationChanged: (callback) => {
+    const listener = (event, payload) => callback(payload);
+    ipcRenderer.on('companion:generation:changed', listener);
+    return () => ipcRenderer.off('companion:generation:changed', listener);
+  },
+  onCompanionMessagesChanged: (callback) => {
+    const listener = (event, payload) => callback(payload);
+    ipcRenderer.on('companion:messages:changed', listener);
+    return () => ipcRenderer.off('companion:messages:changed', listener);
+  },
+  getCompanionSettings: () => ipcRenderer.invoke('companion:get-settings'),
+  setCompanionEnabled: (enabled) => ipcRenderer.invoke('companion:set-enabled', enabled),
+  setCompanionBind: (host, port) => ipcRenderer.invoke('companion:set-bind', { host, port }),
+  createCompanionPairingCode: () => ipcRenderer.invoke('companion:pair'),
+  listCompanionDevices: () => ipcRenderer.invoke('companion:list-devices'),
+  rotateCompanionDevice: (deviceId, token = null) => ipcRenderer.invoke('companion:rotate-device', { deviceId, token }),
+  revokeCompanionDevice: (deviceId, token = null) => ipcRenderer.invoke('companion:revoke-device', { deviceId, token }),
 });

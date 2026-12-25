@@ -20,6 +20,7 @@ import AppearancePreview, { OptionTile } from '../../features/settings/Appearanc
 import Contributors from '../../features/settings/Contributors';
 import Supporters from '../../features/settings/Supporters';
 import UnsavedChangesBar, { useLeaveGuard } from '../../features/settings/UnsavedChangesBar';
+import CompanionSettings from '../../features/settings/CompanionSettings';
 import { AI_ENGINE_ROLE_DEFINITIONS, SYSTEM_AI_LANGUAGES } from '../../../shared/contracts/ai-engine-roles';
 import retrievalSettingsContract from '../../../shared/retrieval-settings.json';
 import { orderEmbeddingModels } from '../../features/configuration/embedding-models';
@@ -1656,6 +1657,7 @@ export default function SettingsModal({ onClose, initialTab, initialSection, req
           {updateLine.action}
         </div>
       </section>
+      <CompanionSettings />
       <SettingsGroup title="Made by">
         <div className="flex items-center gap-4 px-5 py-[1.125rem]">
           <div className="min-w-0 flex-1">

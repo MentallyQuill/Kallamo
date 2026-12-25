@@ -1,0 +1,1001 @@
+@import "tailwindcss";
+
+
+:root {
+  --app-accent: #FBCB2D;
+  --interface-font-scale: 1.125;
+
+  /* Theme primitives. Components consume the semantic aliases declared in
+     @theme below, so future themes can replace this palette in one scope. */
+  --theme-surface-canvas: #011419;
+  --theme-surface-sidebar: #040d12;
+  --theme-surface-editor: #051116;
+  --theme-surface-panel: #0a161d;
+  --theme-surface-panel-muted: #0a1721;
+  --theme-surface-input: #07171d;
+  --theme-surface-hover: #14282e;
+  --theme-surface-overlay: rgb(0 8 11 / 78%);
+  /* Depth: pages run from a lifted top to a deep bottom; rails sit a step below the page.
+     Each nested surface rises a step (inset, well); fields and controls sit darker inside it. */
+  --theme-surface-canvas-lift: #04212b;
+  --theme-surface-canvas-mid: #021a22;
+  --theme-surface-canvas-deep: #01111a;
+  --theme-surface-rail-top: #03171f;
+  --theme-surface-rail: #02121a;
+  --theme-surface-rail-bottom: #010e14;
+  --theme-surface-raised: #0a222c;
+  --theme-surface-raised-low: #061920;
+  --theme-surface-inset: color-mix(in srgb, var(--theme-tint) 4%, transparent);
+  --theme-surface-sunken: var(--theme-surface-rail-top);
+  --theme-surface-sunken-low: var(--theme-surface-rail);
+  --theme-surface-well: color-mix(in srgb, var(--theme-tint) 3%, transparent);
+  --theme-border-well: color-mix(in srgb, var(--theme-tint) 9%, transparent);
+  --theme-highlight: color-mix(in srgb, var(--theme-tint) 5%, transparent);
+  --theme-glow-cool: rgb(46 140 170 / 10%);
+  --theme-titlebar-shade: rgb(0 8 11 / 55%);
+  --theme-surface-abyss: #000b0f;
+  /* Rules tiles and cards: darker than the glass panel they sit on, so they read as objects. */
+  --theme-surface-tile: color-mix(in srgb, var(--theme-surface-abyss) 55%, transparent);
+  --theme-surface-danger: #1a0a0d;
+  /* Veils over photos and covers, so text on an image stays readable. */
+  --theme-scrim: #010e12;
+  /* Tint lifts a surface (white on dark themes); shade darkens it (overlays, shadows). */
+  --theme-tint: #ffffff;
+  --theme-shade: #000000;
+  --theme-bubble-user: #182c32;
+  /* Scrollbars and range thumbs are pseudo-elements, where the build cannot mix colours, so they get ready-made values. */
+  --theme-scrollbar-thumb: rgb(255 255 255 / 18%);
+  --theme-scrollbar-thumb-hover: rgb(255 255 255 / 30%);
+  --theme-scrollbar-track: rgb(255 255 255 / 3%);
+  --theme-thumb-shadow: rgb(0 0 0 / 35%);
+  --theme-thumb-shadow-strong: rgb(0 0 0 / 50%);
+
+  --theme-text-primary: #f3f4f6;
+  --theme-text-secondary: #d1d5db;
+  --theme-text-muted: #9ca3af;
+  --theme-text-subtle: #7f8b96;
+  --theme-text-disabled: #65717c;
+  --theme-text-on-accent: #011419;
+  --theme-text-on-danger: #ffffff;
+
+  --theme-border-subtle: color-mix(in srgb, var(--theme-tint) 8%, transparent);
+  --theme-border-default: color-mix(in srgb, var(--theme-tint) 14%, transparent);
+  --theme-border-strong: color-mix(in srgb, var(--theme-tint) 22%, transparent);
+
+  --theme-status-info: #60a5fa;
+  --theme-status-success: #34d399;
+  --theme-status-warning: #fbbf24;
+  --theme-status-warning-strong: #f3d38a;
+  --theme-roleplay: #fb7185;
+  --theme-roleplay-soft: #4c1220;
+  --theme-roleplay-text: #fecdd3;
+  /* Discord's own colours, for the community button. */
+  --theme-discord: #5865f2;
+  --theme-discord-soft: #181e40;
+  --theme-discord-soft-hover: #242c5c;
+  --theme-discord-text: #eef0ff;
+  --theme-discord-on: #ffffff;
+  /* Ko-fi's orange, from the heart on its cup, for the support button. */
+  --theme-kofi: #ff5a17;
+  --theme-kofi-edge: #ff6433;
+  --theme-kofi-soft: #381b0a;
+  --theme-kofi-soft-hover: #52280e;
+  --theme-kofi-text: #fff1e6;
+  /* Must match the Patron and Backer role colours on Discord. */
+  --theme-patron: #bd4df7;
+  --theme-backer: #9680e9;
+  /* Something the user has to set up before it works, such as a profile without a model. */
+  --theme-status-setup: #ff9400;
+  --theme-status-setup-strong: #ffb54d;
+  --theme-text-on-setup: #1a0f00;
+  /* Danger has two tones: status-danger is readable as text on the canvas,
+     danger-solid is dark enough to carry on-danger text as a fill. */
+  --theme-status-danger: #f2555a;
+  --theme-danger-solid: #d93036;
+  --theme-danger-solid-hover: #e5484d;
+  /* How a memory reaches the model. The mode owns the colour; the icon tells notes from files. */
+  --theme-mode-always: #a78bfa;
+  --theme-mode-searchable: #60a5fa;
+  --theme-mode-history: #2dd4bf;
+  --theme-calendar-birthday: #e99ac5;
+  --theme-calendar-festival: #e7b94f;
+  --theme-calendar-event: #a999e8;
+  --theme-calendar-history: #72a9d6;
+
+  --theme-entity-character: #60a5fa;
+  --theme-entity-location: #34d399;
+  --theme-entity-faction: #f59e0b;
+  --theme-entity-event: #c084fc;
+  --theme-entity-item: #a3e635;
+  --theme-entity-creature: #fb7185;
+  --theme-entity-race: #38bdf8;
+  --theme-entity-concept: #cbd5e1;
+
+  /* What a character holds: kept clear of the entity colours, so a row can name both. */
+  --theme-kind-knowledge: #99f6e4;
+  --theme-kind-belief: #fdba74;
+  --theme-kind-memory: #a5b4fc;
+  --theme-kind-fact: #e2e8f0;
+
+  /* Item families: eleven item types read as five groups, not a rainbow. */
+  --theme-item-combat: #fb7185;
+  --theme-item-craft: #f59e0b;
+  --theme-item-consumable: #34d399;
+  --theme-item-artifact: #c084fc;
+  --theme-item-neutral: #cbd5e1;
+
+  /* Roleplay clock bands. */
+  --theme-daylight-dawn: #f0a0b8;
+  --theme-daylight-day: #fbbf24;
+  --theme-daylight-dusk: #a78bfa;
+  --theme-daylight-night: #818cf8;
+
+  /* Depth. Panels stay flat and rely on borders; only floating surfaces cast a
+     shadow, so stacked cards never read as a pile of boxes. */
+  --theme-shadow-raised: 0 0.0625rem 0.125rem color-mix(in srgb, var(--theme-shade) 28%, transparent);
+  --theme-shadow-panel: 0 0.5rem 1.5rem -0.5rem color-mix(in srgb, var(--theme-shade) 45%, transparent);
+  --theme-shadow-overlay: 0 1.25rem 3rem -1rem color-mix(in srgb, var(--theme-shade) 62%, transparent);
+
+  /* Radius scale: controls, cards, and full surfaces. */
+  --theme-radius-control: 0.625rem;
+  --theme-radius-card: 0.875rem;
+  --theme-radius-surface: 1.125rem;
+}
+
+@theme {
+  --color-accent: var(--app-accent);
+  --color-bg-main: var(--theme-surface-canvas);
+  --color-bg-card: var(--theme-surface-panel);
+  --color-bg-chat: var(--theme-surface-editor);
+  --color-bg-sidebar: var(--theme-surface-sidebar);
+  --color-surface-canvas: var(--theme-surface-canvas);
+  --color-surface-sidebar: var(--theme-surface-sidebar);
+  --color-surface-editor: var(--theme-surface-editor);
+  --color-surface-panel: var(--theme-surface-panel);
+  --color-surface-panel-muted: var(--theme-surface-panel-muted);
+  --color-surface-input: var(--theme-surface-input);
+  --color-surface-hover: var(--theme-surface-hover);
+  --color-surface-overlay: var(--theme-surface-overlay);
+  --color-text-primary: var(--theme-text-primary);
+  --color-text-secondary: var(--theme-text-secondary);
+  --color-text-muted: var(--theme-text-muted);
+  --color-text-subtle: var(--theme-text-subtle);
+  --color-text-disabled: var(--theme-text-disabled);
+  --color-on-accent: var(--theme-text-on-accent);
+  --color-on-danger: var(--theme-text-on-danger);
+  --color-border-subtle: var(--theme-border-subtle);
+  --color-border-default: var(--theme-border-default);
+  --color-border-strong: var(--theme-border-strong);
+  --color-status-info: var(--theme-status-info);
+  --color-status-success: var(--theme-status-success);
+  --color-status-warning: var(--theme-status-warning);
+  --color-status-setup: var(--theme-status-setup);
+  --color-status-setup-strong: var(--theme-status-setup-strong);
+  --color-on-setup: var(--theme-text-on-setup);
+  --color-surface-canvas-lift: var(--theme-surface-canvas-lift);
+  --color-surface-rail: var(--theme-surface-rail);
+  --color-surface-raised: var(--theme-surface-raised);
+  --color-surface-raised-low: var(--theme-surface-raised-low);
+  --color-surface-inset: var(--theme-surface-inset);
+  --color-surface-sunken: var(--theme-surface-sunken);
+  --color-surface-well: var(--theme-surface-well);
+  --color-titlebar-shade: var(--theme-titlebar-shade);
+  --color-surface-abyss: var(--theme-surface-abyss);
+  --color-surface-tile: var(--theme-surface-tile);
+  --color-surface-danger: var(--theme-surface-danger);
+  --color-scrim: var(--theme-scrim);
+  --color-tint: var(--theme-tint);
+  --color-shade: var(--theme-shade);
+  --color-bubble-user: var(--theme-bubble-user);
+  --color-status-warning-strong: var(--theme-status-warning-strong);
+  --color-roleplay: var(--theme-roleplay);
+  --color-roleplay-soft: var(--theme-roleplay-soft);
+  --color-roleplay-text: var(--theme-roleplay-text);
+  --color-discord: var(--theme-discord);
+  --color-discord-soft: var(--theme-discord-soft);
+  --color-discord-soft-hover: var(--theme-discord-soft-hover);
+  --color-discord-text: var(--theme-discord-text);
+  --color-discord-on: var(--theme-discord-on);
+  --color-kofi: var(--theme-kofi);
+  --color-kofi-edge: var(--theme-kofi-edge);
+  --color-kofi-soft: var(--theme-kofi-soft);
+  --color-kofi-soft-hover: var(--theme-kofi-soft-hover);
+  --color-kofi-text: var(--theme-kofi-text);
+  --color-patron: var(--theme-patron);
+  --color-backer: var(--theme-backer);
+  --color-status-danger: var(--theme-status-danger);
+  --color-danger-solid: var(--theme-danger-solid);
+  --color-danger-solid-hover: var(--theme-danger-solid-hover);
+  --color-mode-always: var(--theme-mode-always);
+  --color-mode-searchable: var(--theme-mode-searchable);
+  --color-mode-history: var(--theme-mode-history);
+  --color-entity-character: var(--theme-entity-character);
+  --color-entity-location: var(--theme-entity-location);
+  --color-entity-faction: var(--theme-entity-faction);
+  --color-entity-event: var(--theme-entity-event);
+  --color-entity-item: var(--theme-entity-item);
+  --color-entity-creature: var(--theme-entity-creature);
+  --color-entity-race: var(--theme-entity-race);
+  --color-entity-concept: var(--theme-entity-concept);
+  --color-kind-knowledge: var(--theme-kind-knowledge);
+  --color-kind-belief: var(--theme-kind-belief);
+  --color-kind-memory: var(--theme-kind-memory);
+  --color-kind-fact: var(--theme-kind-fact);
+  --color-item-combat: var(--theme-item-combat);
+  --color-item-craft: var(--theme-item-craft);
+  --color-item-consumable: var(--theme-item-consumable);
+  --color-item-artifact: var(--theme-item-artifact);
+  --color-item-neutral: var(--theme-item-neutral);
+  --color-daylight-dawn: var(--theme-daylight-dawn);
+  --color-daylight-day: var(--theme-daylight-day);
+  --color-daylight-dusk: var(--theme-daylight-dusk);
+  --color-daylight-night: var(--theme-daylight-night);
+  --shadow-raised: var(--theme-shadow-raised);
+  --shadow-panel: var(--theme-shadow-panel);
+  --shadow-overlay: var(--theme-shadow-overlay);
+  --radius-control: var(--theme-radius-control);
+  --radius-card: var(--theme-radius-card);
+  --radius-surface: var(--theme-radius-surface);
+  /* Two eases cover the whole interface: `standard` for state changes and
+     `emphasized` for anything that expands or enters. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 0.84, 0.24, 1);
+  --animate-rise-in: rise-in 0.24s var(--ease-emphasized) both;
+  --animate-fade-in: fade-in 0.18s var(--ease-standard) both;
+  /* Live indicator: a slow halo expanding outward plus a gentle breathe on the
+     core dot. Deliberately slower and softer than animate-ping. */
+  --animate-live-halo: live-halo 2.6s var(--ease-standard) infinite;
+  --animate-live-core: live-core 2.6s ease-in-out infinite;
+  /* Compatibility bridge for existing Tailwind gray utilities. New code uses
+     semantic names, while legacy screens still inherit theme-controlled text,
+     border and surface values instead of fixed framework grays. */
+  --color-gray-100: var(--theme-text-primary);
+  --color-gray-200: var(--theme-text-secondary);
+  --color-gray-300: var(--theme-text-secondary);
+  --color-gray-400: var(--theme-text-muted);
+  --color-gray-500: var(--theme-text-subtle);
+  --color-gray-600: var(--theme-text-disabled);
+  --color-gray-700: var(--theme-border-strong);
+  --color-gray-800: var(--theme-border-default);
+  --color-gray-900: var(--theme-surface-panel);
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-serif: "Merriweather Variable", "Merriweather", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+  --text-xs: calc(0.75rem * var(--interface-font-scale));
+  --text-xs--line-height: calc(1rem * var(--interface-font-scale));
+  --text-sm: calc(0.875rem * var(--interface-font-scale));
+  --text-sm--line-height: calc(1.25rem * var(--interface-font-scale));
+  --text-base: calc(1rem * var(--interface-font-scale));
+  --text-base--line-height: calc(1.5rem * var(--interface-font-scale));
+  --text-lg: calc(1.125rem * var(--interface-font-scale));
+  --text-lg--line-height: calc(1.75rem * var(--interface-font-scale));
+  --text-xl: calc(1.25rem * var(--interface-font-scale));
+  --text-xl--line-height: calc(1.75rem * var(--interface-font-scale));
+  --text-2xl: calc(1.5rem * var(--interface-font-scale));
+  --text-2xl--line-height: calc(2rem * var(--interface-font-scale));
+}
+
+::placeholder {
+  color: var(--theme-text-subtle) !important;
+  opacity: 1 !important;
+}
+
+body {
+  background-color: var(--theme-surface-canvas);
+  color: var(--theme-text-primary);
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  /* No single word stranded on the last line of a label, hint or paragraph. */
+  text-wrap: pretty;
+}
+
+/* The shorthand also sets wrapping on, which would undo `truncate` on a heading. */
+:is(h1, h2, h3, h4):not(.truncate) {
+  text-wrap: balance;
+}
+
+/* Text being typed keeps the plain wrap, so lines don't re-flow under the caret. */
+textarea, input, [contenteditable], .ProseMirror {
+  text-wrap: wrap;
+}
+
+/* The one small caption style for helper prose; `caption-accent` is the "recommended" variant. */
+@utility caption {
+  font-size: 0.75rem;
+  line-height: 1.625;
+  color: var(--theme-text-muted);
+  font-family: var(--font-sans);
+}
+
+@utility caption-accent {
+  font-size: 0.75rem;
+  line-height: 1.625;
+  color: color-mix(in srgb, var(--app-accent) 90%, transparent);
+  font-family: var(--font-sans);
+}
+
+/* Small uppercase label above a field, a group, or a card. */
+@utility eyebrow {
+  /* Scales with the interface setting, like text-xs and up. */
+  font-size: calc(0.6875rem * var(--interface-font-scale));
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--theme-text-subtle);
+}
+
+/* Default resting surface for a grouped block inside a panel. */
+@utility card-surface {
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--theme-radius-card);
+  background-color: color-mix(in srgb, var(--theme-surface-panel-muted) 55%, transparent);
+}
+
+/* Shared text field appearance. Individual screens still add sizing. */
+@utility field-input {
+  width: 100%;
+  border: 1px solid var(--theme-border-default);
+  border-radius: var(--theme-radius-control);
+  background-color: var(--theme-surface-input);
+  color: var(--theme-text-primary);
+  transition: border-color 0.15s var(--ease-standard), box-shadow 0.15s var(--ease-standard);
+
+  &:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--app-accent) 65%, transparent);
+    box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--app-accent) 16%, transparent);
+  }
+
+  &::placeholder {
+    color: var(--theme-text-subtle);
+  }
+}
+
+/* Row actions that appear on hover and on keyboard focus. Put it on the control or its wrapper. */
+@utility hover-reveal {
+  opacity: 0;
+  transition: opacity 0.18s var(--ease-standard);
+
+  &:focus-visible,
+  &:focus-within {
+    opacity: 1;
+  }
+
+  .group:hover &,
+  .group:focus-within &,
+  &.group:hover,
+  &.group:focus-within {
+    opacity: 1;
+  }
+}
+
+/* Height-animated disclosure. Wrap the content in a child element; the grid
+   row goes 0fr -> 1fr, which animates without measuring or fixed heights. */
+/* Surfaces step from deep to lifted. A page is lit at the top by the accent, so changing
+   the accent changes the whole room, not only the buttons. */
+@utility surface-page {
+  background:
+    radial-gradient(70rem 26rem at 18% -6rem, color-mix(in srgb, var(--app-accent) 9%, transparent), transparent 70%),
+    radial-gradient(60rem 30rem at 92% -10rem, var(--theme-glow-cool), transparent 70%),
+    linear-gradient(180deg, var(--theme-surface-canvas-lift) 0, var(--theme-surface-canvas-mid) 22rem, var(--theme-surface-canvas) 44rem, var(--theme-surface-canvas-deep) 100%);
+}
+
+@utility surface-rail {
+  background: linear-gradient(180deg, var(--theme-surface-rail-top) 0%, var(--theme-surface-rail) 55%, var(--theme-surface-rail-bottom) 100%);
+}
+
+/* A card on a page sits below it; groups inside it rise out of it, and fields stay darker than both. */
+@utility surface-card {
+  background: linear-gradient(180deg, var(--theme-surface-sunken) 0%, var(--theme-surface-sunken-low) 100%);
+  box-shadow: inset 0 1px 0 var(--theme-highlight);
+  --color-surface-inset: var(--theme-surface-well);
+  --theme-border-default: var(--theme-border-well);
+  --color-border-default: var(--theme-border-well);
+}
+
+/* Borders are translucent: a box filled by an image keeps its own background inside the border,
+   where the image and its veils end, so nothing lighter shows through at the edge. */
+.bg-cover,
+:has(img.absolute.object-cover)[class*="rounded"] { background-clip: padding-box; }
+
+@utility reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s var(--ease-emphasized);
+}
+
+@utility reveal-open {
+  grid-template-rows: 1fr;
+}
+
+@utility reveal-body {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(0.375rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A blocked leave: the unsaved changes bar pulses its edge three times. */
+@keyframes unsaved-flash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 2px var(--color-status-danger); }
+}
+
+.unsaved-flash {
+  border-color: var(--color-status-danger);
+  animation: unsaved-flash 0.4s ease-in-out 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unsaved-flash {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--color-status-danger);
+  }
+}
+
+@keyframes live-halo {
+  0% { transform: scale(0.85); opacity: 0.5; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes live-core {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* Glyph motion (components/ui/glyphs.jsx), opt-in through the `animated` prop. */
+@keyframes glyph-twinkle {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.45); opacity: 0.35; }
+}
+
+@keyframes glyph-spin {
+  to { transform: rotate(360deg); }
+}
+
+.kg-animated .kg-spark,
+.kg-animated .kg-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glyph-twinkle 1.6s ease-in-out infinite;
+}
+
+.kg-animated .kg-core { animation-delay: -0.8s; }
+.kg-animated .kg-spark-late { animation-delay: -0.4s; }
+
+.kg-animated .kg-orbit {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: glyph-spin 1.1s linear infinite;
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-nodrag {
+  -webkit-app-region: no-drag;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--theme-scrollbar-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--theme-scrollbar-thumb-hover);
+}
+
+/* Inner containers: a faint track so the thumb reads against any background. */
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--theme-scrollbar-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--theme-scrollbar-thumb-hover);
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--theme-scrollbar-track);
+  border-radius: 6px;
+}
+
+/* In-text Worldbuild entity reference: underlined in its entity type's colour, the same
+   colour the type carries in Worldbuild, so a linked name reads as part of the world. */
+.wd-entity-ref {
+  --wd-entity: var(--theme-entity-concept);
+  border-bottom: 2px solid var(--wd-entity);
+  border-radius: 1px;
+  padding-bottom: 1px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.wd-entity-ref[data-entity-type="Characters"] { --wd-entity: var(--theme-entity-character); }
+.wd-entity-ref[data-entity-type="Locations"] { --wd-entity: var(--theme-entity-location); }
+.wd-entity-ref[data-entity-type="Factions"] { --wd-entity: var(--theme-entity-faction); }
+.wd-entity-ref[data-entity-type="Items"] { --wd-entity: var(--theme-entity-item); }
+.wd-entity-ref[data-entity-type="Creatures"] { --wd-entity: var(--theme-entity-creature); }
+.wd-entity-ref[data-entity-type="Races"] { --wd-entity: var(--theme-entity-race); }
+.wd-entity-ref[data-entity-type="Events"] { --wd-entity: var(--theme-entity-event); }
+.wd-entity-ref:hover {
+  background: color-mix(in srgb, var(--wd-entity) 18%, transparent);
+}
+
+/* Worldbuild form controls: render the native <select> dropdown options in the
+   app's dark theme instead of the OS default white, and tint selection with the
+   app accent instead of the OS blue. */
+select.wb-input {
+  accent-color: var(--app-accent);
+}
+select.wb-input option {
+  background-color: var(--theme-surface-panel-muted);
+  color: var(--theme-text-secondary);
+}
+select.wb-input option:checked,
+select.wb-input option:hover {
+  background: color-mix(in srgb, var(--app-accent) 30%, var(--theme-surface-panel-muted));
+  color: var(--theme-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.error-lamp { opacity: 0; animation: error-lamp 7s linear infinite; }
+/* The glass warms up first and the beam follows, both from the brightness the flicker had. */
+.error-lamp-lit { opacity: 1; animation: error-lamp-on 0.7s ease-in-out both; }
+.error-beam.error-lamp-lit { animation-duration: 1.1s; animation-delay: 0.2s; }
+@keyframes error-lamp-on { from { opacity: var(--lamp-from, 0); } }
+@keyframes error-lamp {
+  0%, 38% { opacity: 0; }
+  39% { opacity: 0.55; }
+  40.5% { opacity: 0.1; }
+  42% { opacity: 0.7; }
+  45% { opacity: 0.15; }
+  46% { opacity: 0.4; }
+  49%, 72% { opacity: 0; }
+  73% { opacity: 0.35; }
+  75%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .error-lamp, .error-beam.error-lamp-lit { animation: none; }
+}
+
+@keyframes logo-ambient-wave {
+  0%, 100%, 60% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes logo-active-equalizer {
+  0%, 100%, 75% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-12px);
+  }
+}
+
+.logo-flute {
+  transition: transform 0.4s ease;
+}
+
+.logo-flute-1 { animation: logo-ambient-wave 4s ease-in-out infinite; animation-delay: 0s; }
+.logo-flute-2 { animation: logo-ambient-wave 4s ease-in-out infinite; animation-delay: 0.25s; }
+.logo-flute-3 { animation: logo-ambient-wave 4s ease-in-out infinite; animation-delay: 0.5s; }
+.logo-flute-4 { animation: logo-ambient-wave 4s ease-in-out infinite; animation-delay: 0.75s; }
+.logo-flute-5 { animation: logo-ambient-wave 4s ease-in-out infinite; animation-delay: 1s; }
+
+.group:hover .logo-flute-1,
+.logo-hover:hover .logo-flute-1 { animation: logo-active-equalizer 1.8s ease-in-out infinite; animation-delay: 0s; }
+
+.group:hover .logo-flute-2,
+.logo-hover:hover .logo-flute-2 { animation: logo-active-equalizer 1.8s ease-in-out infinite; animation-delay: 0.2s; }
+
+.group:hover .logo-flute-3,
+.logo-hover:hover .logo-flute-3 { animation: logo-active-equalizer 1.8s ease-in-out infinite; animation-delay: 0.4s; }
+
+.group:hover .logo-flute-4,
+.logo-hover:hover .logo-flute-4 { animation: logo-active-equalizer 1.8s ease-in-out infinite; animation-delay: 0.6s; }
+
+.group:hover .logo-flute-5,
+.logo-hover:hover .logo-flute-5 { animation: logo-active-equalizer 1.8s ease-in-out infinite; animation-delay: 0.8s; }
+/* The paper sets its own background + text color; the prose inherits it so the
+   page works on any sheet color (white paper -> dark text, dark paper -> light). */
+.writing-prose {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: text;
+}
+.writing-prose:focus { outline: none; }
+.writing-prose p { margin: 0 0 var(--wd-para-spacing, 0.85em); text-indent: var(--wd-indent, 0); }
+.writing-prose ::selection { background-color: color-mix(in srgb, var(--app-accent) 45%, transparent); }
+.writing-prose ::-moz-selection { background-color: color-mix(in srgb, var(--app-accent) 45%, transparent); }
+/* Selection painted while the editor is blurred (e.g. typing in a toolbar field). */
+.writing-prose .wd-blur-selection { background-color: color-mix(in srgb, var(--app-accent) 45%, transparent); }
+/* AI suggestion track-changes. The whole original span is struck through red in
+   place; the full proposal is shown in a green block right below it (block-level,
+   so paragraph breaks can't desync a per-word overlay). */
+.writing-prose .wd-diff-removed { background-color: rgba(239, 68, 68, 0.16); color: #b91c1c; text-decoration: line-through; border-radius: 2px; }
+.writing-prose .wd-diff-block-added { background-color: rgba(16, 185, 129, 0.12); border-radius: 8px; padding: 0.6em 0.8em; margin: 0.4em 0 0.85em; }
+.writing-prose .wd-diff-block-added p { margin: 0 0 0.5em; color: #047857; }
+.writing-prose .wd-diff-block-added p:last-child { margin-bottom: 0; }
+.writing-prose .wd-diff-block-tag { font-family: Inter, system-ui, sans-serif; font-size: 0.7em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #047857; margin-bottom: 0.35em; }
+/* The chapter is locked while a suggestion is in flight or under review. */
+.wd-sheet-locked { cursor: default; }
+.wd-sheet-locked .writing-prose { caret-color: transparent; }
+/* Find & Replace highlights: all matches subtle amber, the current one stronger. */
+.writing-prose .wd-search-match { background-color: rgba(234, 179, 8, 0.28); border-radius: 2px; }
+.writing-prose .wd-search-current { background-color: rgba(245, 158, 11, 0.75); color: #1f2328; border-radius: 2px; }
+.writing-prose h1 { font-size: 28px; font-weight: 700; margin: 0.6em 0 0.4em; }
+.writing-prose h2 { font-size: 20px; font-weight: 700; margin: 0.6em 0 0.4em; }
+.writing-prose h3 { font-size: 16px; font-weight: 700; margin: 0.6em 0 0.3em; }
+.writing-prose ul { list-style: disc; padding-left: 1.5em; margin: 0 0 0.85em; }
+.writing-prose ol { list-style: decimal; padding-left: 1.5em; margin: 0 0 0.85em; }
+.writing-prose li { margin: 0.2em 0; }
+.writing-prose blockquote { border-left: 3px solid color-mix(in srgb, currentColor 35%, transparent); padding-left: 1em; margin: 0 0 0.85em; opacity: 0.75; font-style: italic; }
+.writing-prose hr { border: none; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); margin: 1.2em 0; }
+.writing-prose a { color: #c79a1e; text-decoration: underline; }
+.writing-prose code { background: color-mix(in srgb, currentColor 10%, transparent); padding: 0.1em 0.3em; border-radius: 4px; font-family: monospace; font-size: 0.9em; }
+.writing-prose pre { background: color-mix(in srgb, currentColor 8%, transparent); padding: 0.8em; border-radius: 8px; overflow-x: auto; margin: 0 0 0.85em; }
+.writing-prose pre code { background: none; padding: 0; }
+.writing-prose table { border-collapse: collapse; width: 100%; margin: 0 0 0.85em; table-layout: fixed; overflow: hidden; }
+.writing-prose th, .writing-prose td { border: 1px solid color-mix(in srgb, currentColor 30%, transparent); padding: 6px 8px; vertical-align: top; text-align: left; position: relative; min-width: 2em; }
+.writing-prose th { background: color-mix(in srgb, currentColor 8%, transparent); font-weight: 700; }
+.writing-prose table p { margin: 0; text-indent: 0; }
+.writing-prose .selectedCell:after { background: color-mix(in srgb, var(--app-accent) 20%, transparent); content: ""; position: absolute; inset: 0; pointer-events: none; }
+.writing-prose .column-resize-handle { background: var(--app-accent); width: 3px; position: absolute; right: -2px; top: 0; bottom: 0; cursor: col-resize; }
+
+.no-spinner::-webkit-outer-spin-button,
+.no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.no-spinner { -moz-appearance: textfield; appearance: textfield; }
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+textarea::-webkit-resizer {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M4 11.5 11.5 4M8 11.5l3.5-3.5' fill='none' stroke='%238a98a3' stroke-linecap='round' stroke-width='1.25'/%3E%3C/svg%3E");
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  background-size: 0.875rem 0.875rem;
+  border: 0;
+  box-shadow: none;
+}
+
+textarea::-webkit-scrollbar-corner { background: transparent; }
+
+.calendar-season-surface {
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--calendar-season-color) 14%, transparent), transparent 20rem),
+    var(--theme-surface-panel);
+}
+
+.calendar-day {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--calendar-day-season) 4%, transparent), transparent 65%);
+}
+
+.calendar-day:hover {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--calendar-day-season) 8%, transparent), color-mix(in srgb, var(--theme-tint) 1%, transparent) 65%);
+}
+
+.calendar-entry {
+  border: 1px solid color-mix(in srgb, var(--calendar-entry-color) 26%, transparent);
+  background: color-mix(in srgb, var(--calendar-entry-color) 8%, transparent);
+  color: color-mix(in srgb, var(--calendar-entry-color) 82%, var(--theme-text-primary));
+}
+
+.calendar-entry:hover {
+  background: color-mix(in srgb, var(--calendar-entry-color) 14%, transparent);
+}
+
+.calendar-season-card {
+  border-color: color-mix(in srgb, var(--calendar-season-color) 24%, var(--theme-border-subtle));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--calendar-season-color) 7%, transparent), transparent 55%);
+}
+
+.relationship-range {
+  height: 0.375rem;
+  appearance: none;
+  border-radius: 9999px;
+  /* Centre tick, then the fill from neutral to the value (set inline), over the track. */
+  background:
+    linear-gradient(var(--theme-border-strong), var(--theme-border-strong)) 50% 50% / 1px 100% no-repeat,
+    linear-gradient(90deg, transparent var(--rel-lo, 50%), var(--rel-fill, transparent) var(--rel-lo, 50%), var(--rel-fill, transparent) var(--rel-hi, 50%), transparent var(--rel-hi, 50%)),
+    var(--theme-surface-hover);
+  cursor: pointer;
+}
+
+.relationship-range::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  appearance: none;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--theme-text-primary);
+  box-shadow: 0 0.125rem 0.5rem var(--theme-thumb-shadow);
+}
+
+.relationship-range::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--theme-text-primary);
+  box-shadow: 0 0.125rem 0.5rem var(--theme-thumb-shadow);
+}
+
+.relationship-range:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-accent) 40%, transparent); }
+
+/* A setting slider: the accent fills up to the value (set inline as --range-value). */
+.setting-range {
+  width: 100%;
+  height: 0.375rem;
+  appearance: none;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--app-accent) var(--range-value, 0%), var(--theme-surface-hover) var(--range-value, 0%));
+  cursor: pointer;
+}
+.setting-range::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  appearance: none;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--theme-text-primary);
+  box-shadow: 0 0.0625rem 0.25rem var(--theme-thumb-shadow-strong);
+}
+.setting-range::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--theme-text-primary);
+  box-shadow: 0 0.0625rem 0.25rem var(--theme-thumb-shadow-strong);
+}
+.setting-range:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-accent) 40%, transparent); }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* A reserved gutter keeps the thread centred on the same axis as the composer, overflowing or not. */
+.chat-thread { scrollbar-gutter: stable; }
+
+/* Worldbuild list rows off screen skip style, layout and paint, so a long world opens at the
+   cost of what is visible. A row holding focus renders in full so its ring is not clipped. */
+.wb-list-rows > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.875rem;
+}
+.wb-list-rows > *:has(:focus-visible) { content-visibility: visible; }
+
+/* The chat under another tab keeps its laid-out state but skips rendering, so coming back
+   costs no layout of the whole thread and keeps the scroll position. */
+.chat-parked { content-visibility: hidden; }
+
+/* Older chat rows skip layout and paint while far off screen. `auto` makes the browser
+   remember each row's real height once shown, so scrolling back does not jump. */
+.chat-message-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 12rem;
+}
+/* Skipped rendering also clips paint, which would cut an open diagnostics report. */
+.chat-message-deferred:has([data-diagnostics-open]) { content-visibility: visible; }
+/* The row holding the current search match renders in full, so it can be measured and centred. */
+.chat-message-deferred[data-find-current] { content-visibility: visible; }
+
+/* Find in chat paints over the rendered text without touching it. */
+::highlight(chat-find) {
+  background-color: color-mix(in srgb, var(--theme-tint) 78%, transparent);
+  color: var(--theme-surface-canvas);
+}
+::highlight(chat-find-current) {
+  background-color: color-mix(in srgb, var(--app-accent) 55%, transparent);
+  color: var(--theme-text-primary);
+}
+
+/* Settings > Blur off: no element pays for a backdrop filter. A filter that marks state
+   rather than decoration opts out with data-keep-backdrop. */
+:root[data-blur="off"] *:not([data-keep-backdrop]) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Without background art a workspace sits on the page gradient: rails take the rail gradient,
+   panels sink like cards, bars stay clear and the header shares the rails' top. Over art every
+   surface shares one transparency and one blur instead (.has-backdrop below), so no panel
+   decides its own. The chat's backdrop opacity still sets how dark the art sits.
+   A view that covers the art whole (.opaque-view) keeps the look without it. */
+.glass-panel:is(:not(.has-backdrop *), .opaque-view *) { @apply surface-card; }
+.glass-rail:is(:not(.has-backdrop *), .opaque-view *) { @apply surface-rail; }
+.ws-page:not(.has-backdrop) { @apply surface-page; }
+.has-backdrop .opaque-view { @apply surface-page; }
+.ws-card:is(:not(.has-backdrop *), .opaque-view *) { @apply surface-card; backdrop-filter: none; }
+.ws-rail:is(:not(.has-backdrop *), .opaque-view *) { @apply surface-rail; backdrop-filter: none; }
+.ws-clear:is(:not(.has-backdrop *), .opaque-view *) { background: transparent; box-shadow: none; backdrop-filter: none; }
+.ws-head:is(:not(.has-backdrop *), .opaque-view *) {
+  background-color: var(--theme-surface-rail-top);
+  border-color: color-mix(in srgb, var(--theme-tint) 6%, transparent);
+  backdrop-filter: none;
+}
+.ws-well:is(:not(.has-backdrop *), .opaque-view *) {
+  background-color: color-mix(in srgb, var(--theme-surface-abyss) 55%, transparent);
+  border-color: color-mix(in srgb, var(--theme-tint) 8%, transparent);
+}
+.ws-status:is(:not(.has-backdrop *), .opaque-view *) { background: color-mix(in srgb, var(--theme-surface-canvas-deep) 70%, transparent); box-shadow: none; }
+/* The composer is the one surface that rises: it is where the next turn is written. */
+.ws-composer:is(:not(.has-backdrop *), .opaque-view *) {
+  background: linear-gradient(180deg, var(--theme-surface-raised) 0%, var(--theme-surface-raised-low) 100%);
+  box-shadow: inset 0 1px 0 var(--theme-highlight), var(--theme-shadow-overlay);
+}
+.has-backdrop .glass-panel:not(.opaque-view *),
+.has-backdrop .glass-rail:not(.opaque-view *) {
+  backdrop-filter: blur(20px) saturate(1.15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
+}
+/* Over art, cards and rails keep their depth, see-through so the art still shows. */
+.has-backdrop :is(.glass-panel, .ws-card):not(.opaque-view *) {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--theme-surface-sunken) 66%, transparent) 0%,
+    color-mix(in srgb, var(--theme-surface-sunken-low) 74%, transparent) 100%);
+  box-shadow: inset 0 1px 0 var(--theme-highlight);
+  --color-surface-inset: var(--theme-surface-well);
+  --theme-border-default: var(--theme-border-well);
+  --color-border-default: var(--theme-border-well);
+}
+.has-backdrop :is(.glass-rail, .ws-rail):not(.opaque-view *) {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--theme-surface-rail-top) 70%, transparent) 0%,
+    color-mix(in srgb, var(--theme-surface-rail) 74%, transparent) 55%,
+    color-mix(in srgb, var(--theme-surface-rail-bottom) 82%, transparent) 100%);
+}
+/* Message actions sit straight on the chat background; a light backing keeps them legible over bright art. */
+.has-backdrop .chat-action:not(.opaque-view *),
+.has-backdrop .chat-hint:not(.opaque-view *) { background-color: color-mix(in srgb, var(--theme-surface-canvas) 55%, transparent); }
+.has-backdrop .glass-panel.glass-dense:not(.opaque-view *) { background: color-mix(in srgb, var(--theme-surface-editor) 90%, transparent); }
+.has-backdrop .glass-rail.glass-dense:not(.opaque-view *) { background: color-mix(in srgb, var(--theme-surface-sidebar) 82%, transparent); }
+
+/* The Writing Desk toolbar scrolls sideways when the panels leave it little room, rather than wrapping. */
+.wd-toolbar { scrollbar-width: none; }
+.wd-toolbar::-webkit-scrollbar { display: none; }
+
+/* Notes and Analyses read as prose: bold is emphasis, not the accent the shared Markdown gives it. */
+.wd-note-body strong { color: var(--theme-text-primary); }
+
+/* Colored dialogue: spans are always in chat messages; the Appearance setting adds a root class per marker. */
+.dialogue-quotes .dialogue[data-mark="quotes"],
+.dialogue-dash .dialogue[data-mark="dash"],
+.dialogue-guillemets .dialogue[data-mark="guillemets"] {
+  color: var(--dialogue-color);
+}
+
+/* Emphasis inside a line of dialogue keeps the dialogue color instead of its own. */
+.dialogue-quotes .dialogue[data-mark="quotes"] :is(em, strong),
+.dialogue-dash .dialogue[data-mark="dash"] :is(em, strong),
+.dialogue-guillemets .dialogue[data-mark="guillemets"] :is(em, strong) {
+  color: inherit;
+}
+
+@container (width < 24rem) {
+  .library-rows .compact-count { display: inline; }
+  .library-rows .message-unit { @apply sr-only; }
+  .library-rows .library-chevron { display: none; }
+}
+.scene-panel { container-type: inline-size; }
+@container (width < 21rem) {
+  .scene-panel > header { gap: 8px; padding-inline: 12px 4px; }
+  .scene-panel > header h2 { letter-spacing: 0.08em; }
+  .scene-panel > header button { min-width: 44px; }
+  .turn-row { gap: 6px; }
+  .turn-kinds, .waiting-label { display: none; }
+  .turn-pending > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+.workspace-frame {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  container-type: size;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.workspace-frame > :is([role="status"], [role="alert"]) {
+  max-height: 18cqh;
+  overflow-y: auto;
+}
+.composer-dock { padding-bottom: max(0.625rem, env(safe-area-inset-bottom)); }
+.composer-notices { max-height: 20cqh; }
+.ws-composer textarea {
+  field-sizing: content;
+  font-size: max(16px, calc(0.875rem * var(--interface-font-scale)));
+  line-height: 1.5;
+  min-height: 44px;
+  max-height: clamp(44px, 24cqh, 10rem);
+  overflow-y: auto;
+}
+.ws-composer label:focus-within { outline: 2px solid var(--app-accent); border-radius: 0.5rem; }
+@container (height < 380px) {
+  .composer-dock { padding-top: 2px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .ws-composer { padding-block: 2px; }
+  .ws-composer textarea { max-height: 52px; }
+  .composer-notices, .workspace-frame > :is([role="status"], [role="alert"]) {
+    max-height: 12cqh;
+    margin-top: 0;
+    padding-block: 0;
+  }
+}
+.message-content {
+  overflow-wrap: anywhere;
+  background: linear-gradient(color-mix(in srgb, var(--theme-surface-raised) var(--ai-opacity, 0%), transparent),
+    color-mix(in srgb, var(--theme-surface-raised-low) var(--ai-opacity, 0%), transparent));
+}
+:root:not([data-line-numbers="on"]) .code-line-numbers { display: none; }
+.message-actions .chat-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.5rem;
+}
+.message-actions .chat-action:is(:hover, :focus-visible) { background: var(--theme-surface-hover); color: var(--theme-text-primary); }
+.message-list [data-role="user"] .message-actions { justify-content: end; }
+.message-list [data-role="user"] { max-width: 80%; }
+.message-list article { min-width: 0; max-width: 100%; }
+.message-list [data-role="user"] .message-content {
+  --bubble-end: color-mix(in srgb, var(--theme-bubble-user) 80%, var(--theme-surface-raised-low));
+  background: linear-gradient(color-mix(in srgb, var(--theme-bubble-user) var(--user-opacity, 100%), transparent),
+    color-mix(in srgb, var(--bubble-end) var(--user-opacity, 100%), transparent));
+  box-shadow: inset 0 1px 0 var(--theme-highlight);
+}
+.message-content :is(p, li) { line-height: 1.625; }
+.message-content strong { color: var(--app-accent); }
+.message-content em { color: var(--color-gray-300); }
+
+/* Desktop document mode gives both speakers the same full-width column. */
+:root[data-layout="document"] .message-list {
+  gap: 1.25rem;
+}
+:root[data-layout="document"] .message-list article {
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+}
+:root[data-layout="document"] .message-list .message-actions { justify-content: start; }
+:root[data-layout="document"] .message-content {
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}

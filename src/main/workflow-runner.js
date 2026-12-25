@@ -1754,6 +1754,10 @@ function cancelGenerationFor(chatId, thread) {
     if (activeRun?.chatId === chatId && activeRun.thread === normalizeThread(thread)) cancelRun(activeRun);
 }
 
+function getActiveGeneration() {
+    return activeRun;
+}
+
 function resolveErrorDeferred(decision, runId = null) {
     if (errorDeferred && (!runId || errorDeferred.runId === runId)) {
         errorDeferred.resolve(decision);
@@ -9946,6 +9950,7 @@ module.exports = {
     executeAgenticRagLoop,
     cancelGeneration,
     cancelGenerationFor,
+    getActiveGeneration,
     resolveErrorDeferred,
     resolveOverflowDeferred,
     executeSummarizationInternal,

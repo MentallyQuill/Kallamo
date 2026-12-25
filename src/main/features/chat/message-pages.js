@@ -1,4 +1,5 @@
 const CHAT_MESSAGE_PAGE_SIZE = 50;
+const { normalizeThread, messageThread } = require('./threads');
 
 // A reply's diagnostics can hold megabytes of retrieval and request detail, read only when its
 // panel opens. Pages carry a light copy: heavy parts become small stand-ins that keep each
@@ -28,8 +29,9 @@ function normalizeMessage(row) {
   };
 }
 
-function getMessagePage(db, { chatId, before, thread }) {
+function getMessagePage(db, { chatId, before, thread, limit = CHAT_MESSAGE_PAGE_SIZE }) {
   const conversation = thread === 'roleplay' ? 'roleplay' : 'chat';
+  const pageSize = Math.max(1, Math.min(100, Number(limit) || CHAT_MESSAGE_PAGE_SIZE));
   const cursor = before && Number.isFinite(before.createdAt) && typeof before.id === 'string'
     ? before
     : null;
@@ -44,11 +46,11 @@ function getMessagePage(db, { chatId, before, thread }) {
        ORDER BY createdAt DESC, id DESC
        LIMIT ?`;
   const params = cursor
-    ? [chatId, conversation, cursor.createdAt, cursor.createdAt, cursor.id, CHAT_MESSAGE_PAGE_SIZE + 1]
-    : [chatId, conversation, CHAT_MESSAGE_PAGE_SIZE + 1];
+    ? [chatId, conversation, cursor.createdAt, cursor.createdAt, cursor.id, pageSize + 1]
+    : [chatId, conversation, pageSize + 1];
   const rows = db.prepare(query).all(...params);
-  const hasMore = rows.length > CHAT_MESSAGE_PAGE_SIZE;
-  const messages = rows.slice(0, CHAT_MESSAGE_PAGE_SIZE).reverse().map(normalizeMessage);
+  const hasMore = rows.length > pageSize;
+  const messages = rows.slice(0, pageSize).reverse().map(normalizeMessage);
   const oldestMessage = messages[0];
 
   return {
@@ -80,4 +82,27 @@ function debugNoticeToSave(db, message) {
     || notice;
 }
 
-module.exports = { getMessagePage, getMessageDebugNotice, debugNoticeToSave, CHAT_MESSAGE_PAGE_SIZE };
+// Shared by desktop IPC and the Companion adapter so both sources persist the
+// same user-turn shape without creating a parallel message implementation.
+function saveMessage(db, message) {
+  const insert = db.prepare(`
+    INSERT OR REPLACE INTO messages (id, chatId, role, content, aiName, aiColor, debugNotice, attachedFiles, createdAt, thread)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const thread = message.thread ? normalizeThread(message.thread) : (messageThread(db, message.id) || 'chat');
+  insert.run(
+    message.id,
+    message.chatId,
+    message.role,
+    message.content,
+    message.aiName || '',
+    message.aiColor || '',
+    debugNoticeToSave(db, message),
+    typeof message.attachedFiles === 'string' ? message.attachedFiles : JSON.stringify(message.attachedFiles || []),
+    message.createdAt || Date.now(),
+    thread
+  );
+  return { success: true };
+}
+
+module.exports = { getMessagePage, getMessageDebugNotice, debugNoticeToSave, saveMessage, CHAT_MESSAGE_PAGE_SIZE };

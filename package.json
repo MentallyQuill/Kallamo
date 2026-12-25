@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build:narrative": "tsc -p tsconfig.narrative-runtime.json",
-    "build": "npm run build:narrative && vite build",
+    "build": "npm run build:narrative && vite build && npm run build:companion && node tools/verify-companion-dist.cjs",
+    "build:companion": "npm --prefix companion run contract:check -- --contract ../docs/companion-openapi.yaml && npm --prefix companion run build && node tools/copy-companion-dist.cjs",
     "typecheck": "tsc --noEmit",
     "setup:sqlite": "node tools/setup-sqlite-bindings.cjs",
     "postinstall": "node tools/setup-sqlite-bindings.cjs",
@@ -28,6 +29,7 @@
     },
     "files": [
       "dist/**/*",
+      "dist/companion/**/*",
       "dist-main/**/*",
       "src/**/*",
       "package.json",

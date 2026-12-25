@@ -13,7 +13,7 @@ const os = require('os');
 const https = require('https');
 const crypto = require('crypto');
 const db = require('./database');
-const { getMessagePage, getMessageDebugNotice, debugNoticeToSave } = require('./features/chat/message-pages');
+const { getMessagePage, getMessageDebugNotice, saveMessage } = require('./features/chat/message-pages');
 const { findPendingNarrativeTurn } = require('./features/chat/narrative-turns');
 const { ROLE_IDS, resolveAiEngineRole } = require('./features/ai-engine/role-resolver');
 const {
@@ -4122,7 +4122,13 @@ ipcMain.handle('get-workspace-experience-mode', async (event, { workspaceId } = 
 ipcMain.handle('set-workspace-experience-mode', async (event, { workspaceId, mode } = {}) => {
   try {
     const { setWorkspaceExperienceMode } = require('../../dist-main/main/features/narrative/mode-orchestration');
-    return { success: true, mode: setWorkspaceExperienceMode(db, workspaceId, mode) };
+    const next = setWorkspaceExperienceMode(db, workspaceId, mode);
+    const hub = require('./companion/hub').getCompanionHub(db);
+    if (hub.bridge) hub.eventBus.publish({
+      type: 'workspace.changed', workspaceId, revision: Date.now(),
+      data: { workspaceId, experienceMode: next, source: 'desktop' },
+    });
+    return { success: true, mode: next };
   } catch (error) {
     console.error('[set-workspace-experience-mode] failed:', error);
     return { success: false, error: error.message };
@@ -4132,6 +4138,15 @@ ipcMain.handle('set-workspace-experience-mode', async (event, { workspaceId, mod
 function getRoleplaySystem() {
   const { RoleplaySystem } = require('../../dist-main/main/features/narrative/roleplay-system');
   return new RoleplaySystem(db);
+}
+
+function notifyRoleplayResourceChanges(event, workspaceId, changes) {
+  event.sender.send('roleplay-resource-changes', { workspaceId, changes });
+  const hub = require('./companion/hub').getCompanionHub(db);
+  if (hub.bridge) hub.eventBus.publish({
+    type: 'changes.changed', workspaceId, revision: Date.now(),
+    data: { workspaceId, changes, source: 'desktop' },
+  });
 }
 
 function getRoleplayProgression() {
@@ -4272,7 +4287,7 @@ ipcMain.handle('get-world-calendar-entries', async (event, { workspaceId, year, 
 ipcMain.handle('save-roleplay-clock', async (event, { workspaceId, position } = {}) => {
   try {
     const clock = getCalendarService().saveRoleplayClock(db, workspaceId, position);
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'time', clock }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'time', clock }]);
     return { success: true, clock };
   } catch (error) {
     return { success: false, error: error.message };
@@ -4299,7 +4314,16 @@ ipcMain.handle('get-roleplay-message-frames', async (event, { workspaceId, origi
 });
 
 ipcMain.handle('save-roleplay-settings', async (event, { workspaceId, settings } = {}) => {
-  try { return { success: true, settings: getRoleplaySystem().saveSettings(workspaceId, settings) }; }
+  try {
+    const roleplay = getRoleplaySystem();
+    const before = roleplay.getSettings(workspaceId);
+    const saved = roleplay.saveSettings(workspaceId, settings);
+    if (before.playerEntityId !== saved.playerEntityId || before.locationEntityId !== saved.locationEntityId) {
+      const hub = require('./companion/hub').getCompanionHub(db);
+      if (hub.bridge) hub.notifySceneChanged(workspaceId, roleplay.getScene(workspaceId));
+    }
+    return { success: true, settings: saved };
+  }
   catch (error) { return { success: false, error: error.message }; }
 });
 
@@ -4340,7 +4364,12 @@ ipcMain.handle('remove-roleplay-resource-value', async (event, payload = {}) => 
 });
 
 ipcMain.handle('save-roleplay-scene', async (event, { workspaceId, patch } = {}) => {
-  try { return { success: true, scene: getRoleplaySystem().saveScene(workspaceId, patch, { keepCast: true }) }; }
+  try {
+    const scene = getRoleplaySystem().saveScene(workspaceId, patch, { keepCast: true });
+    const hub = require('./companion/hub').getCompanionHub(db);
+    if (hub.bridge) hub.notifySceneChanged(workspaceId, scene);
+    return { success: true, scene };
+  }
   catch (error) { return { success: false, error: error.message }; }
 });
 
@@ -4354,7 +4383,10 @@ ipcMain.handle('apply-roleplay-scene-change', async (event, { workspaceId, patch
       source: 'manual',
       provenanceId: 'roleplay-quick-panel'
     });
-    return { success: true, change, scene: roleplay.getScene(workspaceId) };
+    const scene = roleplay.getScene(workspaceId);
+    const hub = require('./companion/hub').getCompanionHub(db);
+    if (hub.bridge) hub.notifySceneChanged(workspaceId, scene);
+    return { success: true, change, scene };
   } catch (error) { return { success: false, error: error.message }; }
 });
 
@@ -4373,7 +4405,7 @@ ipcMain.handle('set-roleplay-equipped', async (event, { workspaceId, entityId, i
       source: 'manual',
       provenanceId: 'roleplay-quick-panel'
     });
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'inventory', ...change }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'inventory', ...change }]);
     return {
       success: true,
       change,
@@ -4391,7 +4423,7 @@ ipcMain.handle('apply-roleplay-inventory-change', async (event, { workspaceId, p
       source: 'manual',
       provenanceId: 'roleplay-quick-panel'
     });
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'inventory', ...change }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'inventory', ...change }]);
     return { success: true, change };
   } catch (error) { return { success: false, error: error.message }; }
 });
@@ -4494,7 +4526,7 @@ ipcMain.handle('get-roleplay-entity-progress', async (event, { workspaceId, enti
 ipcMain.handle('set-roleplay-entity-progress', async (event, { workspaceId, entityId, kind, traitId, value } = {}) => {
   try {
     const progress = getRoleplayProgression().setEntityValue(workspaceId, entityId, { kind, traitId, value });
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'progress', entityId }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'progress', entityId }]);
     return { success: true, progress };
   } catch (error) { return { success: false, error: error.message }; }
 });
@@ -4544,7 +4576,7 @@ ipcMain.handle('get-roleplay-entity-skills', async (event, { workspaceId, entity
 ipcMain.handle('set-roleplay-entity-skill', async (event, { workspaceId, entityId, skillId, rank } = {}) => {
   try {
     const skills = getRoleplaySkills().setEntitySkill(workspaceId, entityId, skillId, rank === null || rank === undefined ? null : Number(rank));
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'skill', entityId }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'skill', entityId }]);
     return { success: true, skills };
   } catch (error) { return { success: false, error: error.message }; }
 });
@@ -4585,7 +4617,7 @@ ipcMain.handle('set-roleplay-entity-condition', async (event, { workspaceId, ent
   try {
     const { roleplayClockLabel } = require('./workflow-runner');
     const conditions = getRoleplayConditions().setActive(workspaceId, entityId, conditionId, Boolean(active), roleplayClockLabel(workspaceId));
-    event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'condition', entityId }] });
+    notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'condition', entityId }]);
     return { success: true, active: conditions };
   } catch (error) { return { success: false, error: error.message }; }
 });
@@ -4599,7 +4631,7 @@ ipcMain.handle('close-roleplay-scene', async (event, { workspaceId } = {}) => {
   try {
     const { closeRoleplayScene } = require('./workflow-runner');
     const result = await closeRoleplayScene(workspaceId);
-    if (result.success && result.proposals) event.sender.send('roleplay-resource-changes', { workspaceId, changes: [{ kind: 'progress' }] });
+    if (result.success && result.proposals) notifyRoleplayResourceChanges(event, workspaceId, [{ kind: 'progress' }]);
     return result;
   } catch (error) { return { success: false, error: error.message }; }
 });
@@ -4702,7 +4734,7 @@ function removeUnusedBackgrounds(chatId, keep) {
 // workspace exists: they change through their own handlers, never through this snapshot.
 ipcMain.handle('save-chat', async (event, chat) => {
   try {
-    const exists = db.prepare('SELECT id, maxContext, syncToCloud FROM chats WHERE id = ?').get(chat.id);
+    const exists = db.prepare('SELECT id, maxContext, syncToCloud, userBubbleOpacity, aiBubbleOpacity FROM chats WHERE id = ?').get(chat.id);
     const backdropOpacityDefault = chat.backdropOpacity ?? 75;
     const incomingKb = exists ? [] : parseFiles(chat.knowledgeFiles);
     const newKbStr = JSON.stringify(incomingKb);
@@ -4803,6 +4835,11 @@ ipcMain.handle('save-chat', async (event, chat) => {
     }
     getCalendarService().getCalendar(db, chat.id);
 
+    if (exists && ((exists.userBubbleOpacity ?? 100) !== (chat.userBubbleOpacity ?? 100)
+      || (exists.aiBubbleOpacity ?? 0) !== (chat.aiBubbleOpacity ?? 0))) {
+      const hub = require('./companion/hub').getCompanionHub(db);
+      if (hub.bridge) hub.eventBus.publish({ type: 'preferences.changed', workspaceId: chat.id, data: {} });
+    }
     return { success: true };
   } catch (e) {
     console.error("Error saving chat:", e);
@@ -5172,26 +5209,7 @@ ipcMain.handle('get-message-debug-notice', async (event, messageId) => {
 
 ipcMain.handle('save-message', async (event, message) => {
   try {
-    const insert = db.prepare(`
-      INSERT OR REPLACE INTO messages (id, chatId, role, content, aiName, aiColor, debugNotice, attachedFiles, createdAt, thread)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    // A message saved again keeps its conversation unless the caller names one.
-    const thread = message.thread ? normalizeThread(message.thread) : (messageThread(db, message.id) || 'chat');
-    insert.run(
-      message.id,
-      message.chatId,
-      message.role,
-      message.content,
-      message.aiName || '',
-      message.aiColor || '',
-      debugNoticeToSave(db, message),
-      typeof message.attachedFiles === 'string' ? message.attachedFiles : JSON.stringify(message.attachedFiles || []),
-      message.createdAt || Date.now(),
-      thread
-    );
-    return { success: true };
+    return saveMessage(db, message);
   } catch (e) {
     console.error("Error saving message:", e);
     throw e;
@@ -5851,6 +5869,8 @@ ipcMain.handle('save-settings', async (event, settingsObj) => {
     const before = readEmbeddingIndexState(db, LOCAL_EMBEDDING).identity;
     insert.run('interface', JSON.stringify(settingsObj.interface || {}));
     insert.run('advanced', JSON.stringify(withNormalizedRetrievalSettings(settingsObj.advanced || {})));
+    const companionHub = require('./companion/hub').getCompanionHub(db);
+    if (companionHub.bridge) companionHub.eventBus.publish({ type: 'preferences.changed', workspaceId: '__bridge__', data: {} });
     // Going back to the local model costs nothing, so its re-index starts at once.
     const after = readEmbeddingIndexState(db, LOCAL_EMBEDDING).identity;
     if (after.engine === 'local' && !sameIdentity(before, after)) performReindexIfNeeded();
@@ -5984,8 +6004,16 @@ ipcMain.on('open-migration-backups-folder', () => {
 // --- WORKFLOW GENERATION IPC HANDLERS ---
 const { runWorkflow, cancelGeneration, resolveErrorDeferred, resolveOverflowDeferred } = require('./workflow-runner');
 
-ipcMain.handle('send-message', async (event, { chatId, thread, messageContent, targetId, attachedFiles, historyEdit, regenerateMessageId }) => {
+ipcMain.handle('send-message', async (event, { chatId, thread, messageContent, targetId, attachedFiles, historyEdit, regenerateMessageId, userMessageId }) => {
   try {
+    const companionHub = require('./companion/hub').getCompanionHub(db);
+    const runRegistry = companionHub.ensureRunRegistry();
+    if (runRegistry?.startDesktopRun) {
+      return await runRegistry.startDesktopRun({
+        workspaceId: chatId, thread, messageContent, targetId,
+        attachedFiles, historyEdit, regenerateMessageId, userMessageId, webContents: event.sender,
+      });
+    }
     return await runWorkflow({ chatId, thread, messageContent, targetId, attachedFiles, historyEdit, regenerateMessageId, webContents: event.sender });
   } catch (error) {
     console.error("Error in send-message IPC handler:", error);

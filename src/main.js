@@ -60,6 +60,8 @@ require('./main/perf-monitor').install();
 require('./main/hang-log').install();
 const splash = require('./main/splash');
 const updater = require('./main/updater');
+let companionBridge = null;
+let companionDb = null;
 
 // A file, not the DB: it is read before the window exists and must never block startup.
 const WINDOW_STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -263,8 +265,17 @@ app.whenReady().then(async () => {
   }
   // One beat so the status paints before the database work, which holds this thread.
   await new Promise(resolve => setTimeout(resolve, 60));
-  require('./main/database');
+  const db = require('./main/database');
+  companionDb = db;
   require('./main/ipc-handlers');
+  require('./main/companion/hub').getCompanionHub(db).registerIpc(require('electron').ipcMain);
+  try {
+    const { startCompanionBridge } = require('./main/companion');
+    companionBridge = await startCompanionBridge({ db });
+  } catch (error) {
+    log.warn(`[Companion] Could not start bridge: ${error.message}`);
+    require('electron').dialog.showErrorBox('Companion bridge', error.message);
+  }
   rememberVersion();
   splash.setStatus({ stage: 'opening' });
 
@@ -388,7 +399,14 @@ app.on('window-all-closed', () => {
 });
 
 // Shutting each story engine down folds its journal into the file before the app exits.
-app.on('will-quit', () => {
+app.on('will-quit', async () => {
+  try {
+    const hub = companionDb ? require('./main/companion/hub').getCompanionHub(companionDb) : null;
+    hub?.runRegistry?.flush?.();
+    await (hub?.bridge || companionBridge)?.close();
+  } catch (error) {
+    console.warn('[Companion] Could not close bridge:', error.message);
+  }
   try {
     require('../dist-main/main/features/narrative/umwelt/bridge').getUmweltBridge().dispose();
   } catch (error) {

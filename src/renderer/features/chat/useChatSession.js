@@ -342,11 +342,20 @@ export function useChatSession({ api, setChats, setCurrentView }) {
         thread,
         messageContent: content,
         targetId: selectedProfileOrWorkflowId,
-        attachedFiles
+        attachedFiles,
+        userMessageId: userMsg.id
       });
       if (response?.success) await refreshGeneratedChat(activeChatId, response, thread, requestId);
+      else if (response?.errorCode === 'generation_in_progress') {
+        if (isShown(activeChatId, thread)) setActiveMessages(previous => previous.filter(message => message.id !== userMsg.id));
+        await refreshChats(activeChatId);
+      }
     } catch (error) {
       console.error('SendMessage error:', error);
+      if (error?.code === 'generation_in_progress') {
+        if (isShown(activeChatId, thread)) setActiveMessages(previous => previous.filter(message => message.id !== userMsg.id));
+        await refreshChats(activeChatId);
+      }
     } finally {
       if (generation.isCurrent(requestId)) {
         setIsGenerating(false);

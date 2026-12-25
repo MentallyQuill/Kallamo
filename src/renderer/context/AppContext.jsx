@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import { useChatSession } from '../features/chat/useChatSession';
 import { isGenerationEventForWorkspace, isRetryableGenerationError } from '../features/chat/generation-target';
+import companionSession from '../features/chat/companion-session.js';
 import { createStore, useStore } from '../utils/store';
 
 const AppContext = createContext();
@@ -84,6 +85,7 @@ export const AppProvider = ({ children }) => {
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorData, setErrorData] = useState(null);
   const chatSession = useChatSession({ api, setChats, setCurrentView });
+  const { applyRemoteSession } = companionSession;
   // The Chat and Roleplay tabs show the same session; switching between them switches its conversation.
   const selectThreadRef = useRef(chatSession.selectThread);
   selectThreadRef.current = chatSession.selectThread;
@@ -99,6 +101,145 @@ export const AppProvider = ({ children }) => {
     clearStreamDisplay
   } = chatSession;
   const activeChatIdRef = useRef(activeChatId);
+  const sessionRevisionRef = useRef(0);
+  const sessionWriteRef = useRef(Promise.resolve());
+  const restoredCompanionSessionRef = useRef(false);
+  const chatSessionRef = useRef(chatSession);
+  chatSessionRef.current = chatSession;
+
+  useEffect(() => {
+    if (!dataReady || restoredCompanionSessionRef.current) return;
+    restoredCompanionSessionRef.current = true;
+    api.getCompanionSession?.().then(session => {
+      if (!session?.revision) return;
+      const currentRevision = sessionRevisionRef.current;
+      if (session.revision <= currentRevision) return;
+      sessionRevisionRef.current = session.revision;
+      if (session.area === 'dashboard') {
+        setCurrentView('dashboard');
+        return;
+      }
+      applyRemoteSession({
+        session, currentRevision,
+        handleSelectChat: chatSession.handleSelectChat,
+        setActiveWorkspaceView,
+        onApplied: next => { sessionRevisionRef.current = next.revision; },
+      });
+    }).catch(() => {});
+  }, [api, dataReady, chatSession.handleSelectChat, setActiveWorkspaceView]);
+
+  useEffect(() => api.onCompanionSessionChanged?.(session => {
+    if (session?.area === 'dashboard') {
+      sessionRevisionRef.current = session.revision;
+      setCurrentView('dashboard');
+      return;
+    }
+    if (session?.source === 'desktop') {
+      sessionRevisionRef.current = session.revision;
+      return;
+    }
+    applyRemoteSession({
+      session,
+      currentRevision: sessionRevisionRef.current,
+      handleSelectChat: chatSession.handleSelectChat,
+      setActiveWorkspaceView,
+      onApplied: next => { sessionRevisionRef.current = next.revision; },
+    });
+  }), [api, chatSession.handleSelectChat, setActiveWorkspaceView]);
+
+  useEffect(() => {
+    const refreshMessages = payload => {
+      if (!payload?.workspaceId) return;
+      if (payload.experienceMode) {
+        window.dispatchEvent(new CustomEvent('roleplay-mode-change', {
+          detail: { workspaceId: payload.workspaceId, enabled: payload.experienceMode === 'roleplay' },
+        }));
+      }
+      const active = payload.workspaceId === activeChatIdRef.current
+        && (!payload.thread || payload.thread === chatSessionRef.current.activeThread);
+      if (active) chatSessionRef.current.refreshChats(payload.workspaceId).catch(() => {});
+      else api.getChats?.().then(setChats).catch(() => {});
+    };
+    const unsubGeneration = api.onCompanionGenerationChanged?.(payload => {
+      if (payload.workspaceId !== activeChatIdRef.current) return;
+      if (payload.thread && payload.thread !== chatSessionRef.current.activeThread) return;
+      if (payload.state === 'generating') {
+        setIsGenerating(true);
+        const progress = payload.progress || (payload.step !== undefined || payload.totalSteps !== undefined || payload.profileName || payload.status ? payload : null);
+        setGenerationProgress({
+          ...(progress || {}), chatId: payload.workspaceId, thread: payload.thread, runId: payload.runId,
+          step: progress?.step || 1, totalSteps: progress?.totalSteps || 1,
+          profileName: progress?.profileName || 'Companion', status: progress?.status || 'Thinking...',
+        });
+        if (payload.contentDelta || payload.reasoningDelta) enqueueStreamDisplay(payload);
+        return;
+      }
+      setIsGenerating(false);
+      setGenerationProgress(null);
+      clearStreamDisplay();
+      if (payload.state === 'failed') {
+        setErrorData(payload.error || payload);
+        setShowErrorModal(true);
+      } else if (payload.state === 'overflow') {
+        setOverflowData(payload);
+        setShowOverflowModal(true);
+      }
+      refreshMessages(payload);
+    });
+    const unsubMessages = api.onCompanionMessagesChanged?.(refreshMessages);
+    return () => { unsubGeneration?.(); unsubMessages?.(); };
+  }, [api]);
+
+  const publishSession = useCallback((workspaceId, area, thread) => {
+    const request = sessionWriteRef.current.then(async () => {
+      const response = await api.setCompanionSession?.({
+        workspaceId, area, thread, expectedRevision: sessionRevisionRef.current,
+      });
+      if (response?.error) {
+        const conflict = ['session_conflict', 'idempotency_conflict'].includes(response.error.code);
+        const current = response.error.current;
+        if (conflict) {
+          if (current) {
+            applyRemoteSession({
+              session: current,
+              currentRevision: sessionRevisionRef.current,
+              force: true,
+              handleSelectChat: chatSession.handleSelectChat,
+              setActiveWorkspaceView,
+              onApplied: next => { sessionRevisionRef.current = next.revision; },
+            });
+            if (!current.workspaceId) setCurrentView('dashboard');
+          } else {
+            sessionRevisionRef.current = 0;
+            setCurrentView('dashboard');
+          }
+          console.warn('[Companion] Restored the active session after a desktop selection conflict.');
+        } else {
+          console.warn('[Companion] Session selection rejected:', response.error.code);
+        }
+        return response;
+      }
+      if (response?.revision > sessionRevisionRef.current) sessionRevisionRef.current = response.revision;
+      return response;
+    }).catch(error => {
+      console.warn('[Companion] Session selection failed:', error);
+      return { error: { code: 'session_write_failed', message: error.message, current: null } };
+    });
+    sessionWriteRef.current = request.then(() => undefined, () => undefined);
+    return request;
+  }, [api, chatSession.handleSelectChat, setActiveWorkspaceView]);
+  const handleSelectChatLocally = useCallback((chatId, options = {}) => {
+    publishSession(chatId, activeWorkspaceView, options.thread || chatSession.activeThread);
+    return chatSession.handleSelectChat(chatId, options);
+  }, [activeWorkspaceView, chatSession, publishSession]);
+  const selectThreadLocally = useCallback(thread => {
+    if (activeChatId) publishSession(activeChatId, activeWorkspaceView, thread);
+    return chatSession.selectThread(thread);
+  }, [activeChatId, activeWorkspaceView, chatSession, publishSession]);
+  const setActiveWorkspaceViewLocally = useCallback(view => {
+    if (activeChatId) publishSession(activeChatId, view, view === 'chat' || view === 'roleplay' ? view : chatSession.activeThread);
+    setActiveWorkspaceView(view);
+  }, [activeChatId, chatSession.activeThread, publishSession, setActiveWorkspaceView]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
@@ -514,6 +655,9 @@ export const AppProvider = ({ children }) => {
       newYearLetterOpen, closeNewYearLetter,
       activeChatId, activeChat,
       ...chatSession,
+      handleSelectChat: handleSelectChatLocally,
+      selectThread: selectThreadLocally,
+      setActiveWorkspaceView: setActiveWorkspaceViewLocally,
       handleSaveProfile, handleDeleteProfile,
       handleSaveWorkflow, handleDeleteWorkflow,
       handleSaveApiProfile, handleDeleteApiProfile,

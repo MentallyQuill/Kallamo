@@ -1,6 +1,6 @@
 # Kallamo Privacy Policy
 
-_Last updated: 2026-09-14_
+_Last updated: 2026-12-24_
 
 Kallamo is a desktop application that runs entirely on your own computer. It is
 designed around a simple principle: **your data stays yours, on your machine.**
@@ -56,6 +56,11 @@ The only network connections Kallamo initiates on its own are:
 - **Automatic update checks** against the project's public GitHub Releases, to
   notify you when a new version is available. These checks download only public
   release metadata and do not transmit any personal data.
+- **Optional Kallamo Companion bridge:** when explicitly enabled, a local HTTP/SSE listener accepts
+  connections from paired browsers on your LAN or Tailscale network. Workspace data is sent only to
+  those paired browsers; no workspace data, prompts, documents, or API keys are sent to a cloud service.
+  The bridge exposes only the interface preferences needed to match Kallamo's visual design; advanced
+  settings, provider credentials, raw database files, and arbitrary local paths are not exposed.
 
 ## Changes to this policy
 
