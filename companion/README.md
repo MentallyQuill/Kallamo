@@ -4,7 +4,7 @@ Browser-based companion PWA for the Kallamo desktop application. Kallamo remains
 
 ## Compatibility
 
-Use the [Companion Bridge build](https://github.com/MentallyQuill/Kallamo/tree/companion-bridge) based on Kallamo 2.0.3. The official 2.0.3 installer does not include the bridge. The beta has a separate desktop profile. Pair only on trusted networks. Plain HTTP carries both the device token and story content without transport encryption. Never forward the port to the internet.
+Use the Companion Bridge build based on official Kallamo 2.0.3. Pair only on trusted networks. Plain HTTP carries both the device token and story content without transport encryption. Never forward the port to the internet.
 
 ## Development
 
