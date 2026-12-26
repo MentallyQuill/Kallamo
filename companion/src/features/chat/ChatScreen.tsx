@@ -96,9 +96,10 @@ export function ChatScreen({ eventHandlers, client, workspaceId, thread = 'rolep
   useEffect(() => {
     let active = true;
     let frame: number | undefined;
-    async function refresh() {
+    async function refresh(allThreads = false) {
       try {
-        const [, , targetList] = await Promise.all([store.reloadThreads(['chat', 'roleplay']), store.restoreActiveRun(), client.getTargets(workspaceId)]);
+        const history = allThreads ? store.reloadThreads(['chat', 'roleplay']) : store.load();
+        const [, , targetList] = await Promise.all([history, store.restoreActiveRun(), client.getTargets(workspaceId)]);
         if (!active) return;
         publishStore();
         const nextTargets = Array.isArray(targetList) ? targetList : [];
@@ -112,7 +113,7 @@ export function ChatScreen({ eventHandlers, client, workspaceId, thread = 'rolep
     setLoading(true);
     refresh().catch(() => {}).finally(() => { if (active) setLoading(false); });
     eventHandlers.current = {
-      onResync: refresh,
+      onResync: () => refresh(true),
       onEvent: event => {
         if (!eventMatchesChat(event, workspaceId, thread)) return;
         if (event.type === 'messages.changed') {
