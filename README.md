@@ -8,16 +8,16 @@ The bridge is disabled by default. For a security-conscious installation, patch 
 
 ### Patch official Kallamo v2.0.3
 
-The [Companion source-patch release](https://github.com/MentallyQuill/Kallamo-Companion/releases/tag/companion-v2.0.3-beta.2) contains the patch and its SHA-256 checksum. It targets official commit `5bf4f66fa11f0a80458a407d224604f9e70e4d8c` and Companion browser source 0.1.0.
+The [Companion source-patch release](https://github.com/MentallyQuill/Kallamo-Companion/releases/tag/companion-v2.0.3-beta.3) contains the patch and its SHA-256 checksum. It targets official commit `5bf4f66fa11f0a80458a407d224604f9e70e4d8c` and Companion browser source 0.1.0.
 
 ```sh
 gh repo clone Kallamo/Kallamo kallamo-source
 cd kallamo-source
 git switch --detach v2.0.3
-gh release download companion-v2.0.3-beta.2 --repo MentallyQuill/Kallamo-Companion --pattern 'Kallamo-Companion-Bridge-2.0.3-beta.2.patch'
-gh release verify-asset companion-v2.0.3-beta.2 Kallamo-Companion-Bridge-2.0.3-beta.2.patch --repo MentallyQuill/Kallamo-Companion
-git apply --check Kallamo-Companion-Bridge-2.0.3-beta.2.patch
-git apply --index Kallamo-Companion-Bridge-2.0.3-beta.2.patch
+gh release download companion-v2.0.3-beta.3 --repo MentallyQuill/Kallamo-Companion --pattern 'Kallamo-Companion-Bridge-2.0.3-beta.3.patch'
+gh release verify-asset companion-v2.0.3-beta.3 Kallamo-Companion-Bridge-2.0.3-beta.3.patch --repo MentallyQuill/Kallamo-Companion
+git apply --check Kallamo-Companion-Bridge-2.0.3-beta.3.patch
+git apply --index Kallamo-Companion-Bridge-2.0.3-beta.3.patch
 git diff --cached
 ```
 

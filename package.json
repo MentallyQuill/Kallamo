@@ -1,6 +1,6 @@
 {
   "name": "kallamo-companion-beta",
-  "version": "2.0.3-beta.2",
+  "version": "2.0.3-beta.3",
   "description": "Independent Kallamo desktop preview with Companion Bridge",
   "desktopName": "Kallamo Companion Beta",
   "main": "src/main.js",

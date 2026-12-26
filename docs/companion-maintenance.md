@@ -5,8 +5,8 @@
 | Desktop | Official v2.0.3, 5bf4f66 |
 | Companion | 0.1.0, ba0695e |
 | API | v1, 24 paths and 16 event families |
-| Integration | companion-core, 9c8633a |
-| Windows package | companion-bridge, 2.0.3-beta.2 |
+| Integration | companion-core, b1649ae |
+| Windows package | companion-bridge, 2.0.3-beta.3 |
 
 The standalone Companion repository owns the web source. The desktop tree includes an exact snapshot under `companion/` so clean builds and patches work without a second checkout. Compare the result of `git rev-parse HEAD:companion` in the desktop repo against `git rev-parse HEAD^{tree}` in the web repo.
 

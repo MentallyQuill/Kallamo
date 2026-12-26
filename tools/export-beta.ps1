@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $upstream = '5bf4f66fa11f0a80458a407d224604f9e70e4d8c'
-$core = '9c8633a62e9c4e398195debe0b3cf5bbe31c7f62'
+$core = 'b1649aede94ae16ed91b62e38d9aa733b1afde5f'
 $version = (Get-Content -Raw -LiteralPath "$root/package.json" | ConvertFrom-Json).version
 $installer = Get-Item -LiteralPath "$root/release/Kallamo-Companion-Setup-$version.exe"
 $patch = "$root/release/Kallamo-Companion-Bridge-$version.patch"
